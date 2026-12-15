@@ -1427,12 +1427,26 @@ def run_agent() -> None:
             continue
 
         no_tool_rounds = 0
+        # 本次响应里若已有落盘被自检作废，剩余工具不再执行，但每条 tool_call
+        # 仍必须有一条 role=tool 响应，否则下一轮请求会被 Chat Completions API
+        # 以「缺少 tool response」拒绝。
+        review_failed = False
         for tc in tool_calls:
             name = tc.function.name
             try:
                 args = json.loads(tc.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {}
+
+            if review_failed:
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "content": "本次落盘已通过自检作废，请按上一条反馈重写，不要继续执行其它工具。",
+                    }
+                )
+                continue
 
             # 检索预算拦截：配额用尽时直接返回提示，不再真的发请求
             if name == "search_web" and n_search >= MAX_SEARCH_CALLS:
@@ -1454,8 +1468,15 @@ def run_agent() -> None:
                     trace(f"❌ {name} 抛出异常：{type(exc).__name__}: {exc}")
                 else:
                     trace(f"✅ {name} 返回：{cut(out, 1200)}")
-            messages.append({"role": "tool", "tool_call_id": tc.id, "content": str(out)[:20000]})
+            tool_msg = {"role": "tool", "tool_call_id": tc.id, "content": str(out)[:20000]}
+            messages.append(tool_msg)
             if name in WRITE_TOOLS and RESULT:
+                # 删除操作不产生正文，跳过文章自检。否则 review_article("")
+                # 必然判「篇幅不足 / 结构太薄」，把已经删掉文件的结果作废，
+                # 还要求模型「重写一篇」——删除类型的 Issue 永远无法完成。
+                if RESULT.get("operation") == "remove":
+                    trace("删除操作无需文章自检，结束循环")
+                    return
                 # 落盘后自检：篇幅 + Issue 逐条覆盖，不合格就退回重写
                 md_now = args.get("cn_md") or ""
                 n_rewrite = sum(
@@ -1483,8 +1504,12 @@ def run_agent() -> None:
                     "3. 补齐需要的事实时可以继续用 search_web / fetch_url 检索；\n"
                     "4. 写完后再次调用同一个写入工具提交完整全文（整篇替换，不要只写增量）。"
                 )
-                messages.append({"role": "tool", "tool_call_id": tc.id + "_review", "content": out})
-                break
+                # 复用刚追加的那条 tool 响应承载反馈，不再追加一条伪造 id 的消息。
+                # Chat Completions 要求每条 role=tool 的 tool_call_id 都必须出现在
+                # 紧邻的 assistant.tool_calls 中；原实现拼出 `tc.id + "_review"`，
+                # 会让下一轮请求被服务端 400 拒绝，「退回重写」兜底从未真正生效。
+                tool_msg["content"] = out
+                review_failed = True
 
     if not RESULT:
         fail(

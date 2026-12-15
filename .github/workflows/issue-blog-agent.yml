@@ -58,6 +58,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r .github/ci/requirements.txt
 
+      # 落盘自检 / 退回重写路径此前只在真实 Issue 触发时才会跑到，
+      # 且伪造 tool_call_id 会让整次运行直接 400 失败。加一道本地门禁，
+      # 用本地 OpenAI 兼容服务校验 messages 结构与删除/重写两条路径。
+      - name: Agent messages regression test
+        run: python .github/ci/test_agent_messages.py
+
       - name: 收集 Issue 内容（走 env/文件，避免正文里的特殊字符破坏 shell）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
