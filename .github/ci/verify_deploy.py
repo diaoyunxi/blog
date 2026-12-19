@@ -15,7 +15,7 @@ def load_json(path):
         return json.load(f)
 
 
-def verify(sha, deploy_json, index_html, auth_config, app_js):
+def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js):
     short = sha[:7]
     d = load_json(deploy_json)
     assert d.get("sha") == sha, f"线上 deploy.json sha={d.get('sha')}，期望 {sha}"
@@ -33,11 +33,18 @@ def verify(sha, deploy_json, index_html, auth_config, app_js):
     # 点「登入」直接跳 /auth → 503，看不到 PAT 选项（没配 OAuth 时无法用 PAT）。
     assert f'/assets/js/app.js?v={short}' in html, f"index.html 未引用带 v={short} 的 app.js"
     assert f'/assets/js/translate.js?v={short}' in html, f"index.html 未引用带 v={short} 的 translate.js"
+    assert f'/assets/js/gh-api.js?v={short}' in html, f"index.html 未引用带 v={short} 的 gh-api.js"
     js = pathlib.Path(app_js).read_text(encoding="utf-8")
     assert "/api/session" in js and "login-pat" in js, "线上 app.js 缺少 PAT 登录逻辑"
     # 必须是「浏览器直连 GitHub 校验」的新前端，避免旧版走 Worker 出站被 525 钉死
     assert "https://api.github.com" in js and "ghDirect" in js, \
         "线上 app.js 仍是 Worker 出站校验版（部分边缘节点会稳定 525）"
+    assert "BlogGh.interact" in js and "BlogGh.newPost" in js and "BlogGh.ciStatus" in js, \
+        "线上 app.js 未接入浏览器端 GitHub API 层"
+    g = pathlib.Path(gh_api_js).read_text(encoding="utf-8")
+    assert "https://api.github.com" in g and "BlogGh" in g, "线上 gh-api.js 不是浏览器端 GitHub API 层"
+    for name in ("interact", "newPost", "ciStatus", "ensureFork", "writeInteractions"):
+        assert name in g, f"线上 gh-api.js 缺少 {name}"
 
     a = load_json(auth_config)
     assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"
@@ -56,9 +63,10 @@ def main():
     p.add_argument("--index-html", required=True)
     p.add_argument("--auth-config", required=True)
     p.add_argument("--app-js", required=True)
+    p.add_argument("--gh-api-js", required=True)
     a = p.parse_args()
     try:
-        return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js)
+        return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js, a.gh_api_js)
     except (AssertionError, OSError, ValueError, KeyError) as e:
         # 由 workflow 在重试耗尽后统一发 ::error::，避免传播延迟期间的多次误报
         print(f"CI 验证部署未通过：{e}")

@@ -964,11 +964,12 @@
       .then(function (d) { renderInteractions(d, email); })
       .catch(function () { /* 还没有互动数据 */ });
 
-    function submitInteraction(url, body, after) {
+    function submitInteraction(kind, body, after) {
       if (!logged) { showInteractionMsg(t("loginFirst"), true); return; }
       if (btn) btn.disabled = true;
       if (submit) submit.disabled = true;
-      postJson(url, body)
+      // 浏览器直连 GitHub API（Worker 完全不参与，避开边缘节点出站 525）
+      window.BlogGh.interact(kind, Object.assign({ email: email }, body))
         .then(function (d) {
           showInteractionMsg(d.duplicated ? (d.message || t("loved")) : t("interactionPending"), false);
           if (after) after(d);
@@ -983,7 +984,7 @@
 
     if (btn) {
       btn.addEventListener("click", function () {
-        submitInteraction("/api/love", { slug: slug }, function (d) {
+        submitInteraction("love", { slug: slug }, function (d) {
           if (d.duplicated) return;
           var cnt = document.getElementById("love-count");
           if (cnt) cnt.textContent = String((parseInt(cnt.textContent, 10) || 0) + 1);
@@ -997,7 +998,7 @@
       submit.addEventListener("click", function () {
         var text = textarea ? textarea.value.trim() : "";
         if (!text) { showInteractionMsg(t("commentRequired"), true); return; }
-        submitInteraction("/api/comment", { slug: slug, text: text }, function () {
+        submitInteraction("comment", { slug: slug, text: text }, function () {
           if (textarea) textarea.value = "";
         });
       });
@@ -1052,7 +1053,8 @@
           return;
         }
         if (submitBtn) submitBtn.disabled = true;
-        postJson("/api/new-post", { title: title, body: body })
+        // 浏览器直连 GitHub API 创建 Issue（Worker 不再出站）
+        window.BlogGh.newPost({ title: title, body: body })
           .then(function (d) {
             setMsg(t("newPostDone") + "：" + (d.message || ""), false);
             if (d.url && msg) {
@@ -1158,22 +1160,49 @@
     var since = "";
     try { since = sessionStorage.getItem(PROGRESS_SINCE_KEY) || ""; } catch (e) {}
     if (!since || progressLoading) return;
+    var sinceMs = Date.parse(since);
+    if (isNaN(sinceMs)) { clearProgressStorage(); return; }
     progressLoading = true;
-    fetch("/api/progress?since=" + encodeURIComponent(since), { credentials: "same-origin" })
-      .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (d) {
-          if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
-          return d;
-        });
+    // CI 阶段由浏览器直连 GitHub Actions API 判定；Worker 只查 Cloudflare deployments
+    // （CF 凭据不下发浏览器），两者合并成进度条视图。Worker 不再访问 api.github.com。
+    window.BlogGh.ciStatus(sinceMs, "")
+      .then(function (ci) {
+        return fetch("/api/progress?since=" + encodeURIComponent(since) + "&ci=" + encodeURIComponent(ci.ci),
+          { credentials: "same-origin" })
+          .then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+              if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
+              return d;
+            });
+          })
+          .then(function (d) { return { ci: ci, deploy: d }; });
       })
-      .then(function (d) {
-        renderProgress(d);
-        if (d.should_refresh) {
+      .then(function (x) {
+        var ci = x.ci.ci;
+        var deployStatus = x.deploy.deploy_status || "pending";
+        var timedOut = Date.now() - sinceMs > 15 * 60 * 1000;
+        var overall = "running";
+        if (ci === "failed") overall = "failed";
+        else if (ci === "done" && deployStatus === "done") overall = "done";
+        if (timedOut && overall !== "done") overall = "failed";
+        renderProgress({
+          status: overall,
+          stages: [
+            { key: "github_api", status: "done" },
+            { key: "ci", status: ci },
+            { key: "deploy", status: deployStatus },
+            { key: "refresh", status: overall === "done" ? "running" : "pending" },
+          ],
+          deploy: x.deploy.deploy,
+          run: x.ci.run,
+          timed_out: timedOut,
+        });
+        if (overall === "done") {
           clearProgressStorage();
           setTimeout(refreshPageWithHash, 1200);
           return;
         }
-        if (d.status === "failed" || d.timed_out) return;
+        if (overall === "failed" || timedOut) return;
         progressTimer = setTimeout(pollProgress, 5000);
       })
       .catch(function (e) {
@@ -1359,6 +1388,45 @@
         }
       })
       .catch(function () { /* 未配置登录态时保持「登入」按钮可见 */ });
+  }
+
+  /* ---------- OAuth 回调：token 经 fragment 回传后由浏览器直连校验 ---------- */
+  // Worker 的 /oauth 只用 client_secret 换 token（OAuth 协议必需，无法下放），
+  // 随后 302 到 /#gh_login_token=...；这里立即清掉 hash、直连 GitHub 取 login/email，
+  // 再走 /api/session 写 cookie。Worker 完全不访问 api.github.com。
+  function consumeOAuthHash() {
+    var m = /^#gh_login_token=(.+)$/.exec(location.hash || "");
+    if (!m) return;
+    var token = decodeURIComponent(m[1]);
+    history.replaceState(null, "", location.pathname + location.search);
+    var h = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
+    fetch("https://api.github.com/user", { headers: h })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("授权令牌无效或已过期")); })
+      .then(function (user) {
+        return fetch("https://api.github.com/user/emails", { headers: h })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (list) {
+            var picked = Array.isArray(list)
+              ? (list.find(function (x) { return x.primary && x.verified; })
+                 || list.find(function (x) { return x.verified; })) : null;
+            return { user: user, email: (picked && picked.email) || user.email || "" };
+          });
+      })
+      .then(function (x) {
+        if (!x.user || !x.user.login || !x.email) throw new Error("无法读取已验证邮箱或用户名");
+        return fetch("/api/session", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: token, email: x.email, login: x.user.login }),
+        });
+      })
+      .then(function (r) { if (!r.ok) throw new Error("写入登录态失败"); window.location.reload(); })
+      .catch(function (e) {
+        var msg = document.getElementById("login-msg");
+        var overlay = document.getElementById("login-overlay");
+        if (overlay) overlay.hidden = false;
+        if (msg) { msg.hidden = false; msg.textContent = e.message || "登录失败"; }
+      });
   }
 
   /* ---------- 登录方式选择（OAuth / PAT） ---------- */
@@ -1549,6 +1617,7 @@
     applyTheme();
     applyLang();
     initAuth();
+    consumeOAuthHash();
     initLoginModal();
     initPrivacy();
     initDeployProgress();

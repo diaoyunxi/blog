@@ -116,7 +116,7 @@ jobs:
           for attempt in $(seq 1 12); do
             echo "::group::CI 验证部署 第 ${attempt} 次尝试"
             bad=0
-            for path in / /posts.json "/assets/js/app.js?v=${SHORT}" /assets/js/translate.js /deploy.json /api/auth-config; do
+            for path in / /posts.json "/assets/js/app.js?v=${SHORT}" "/assets/js/gh-api.js?v=${SHORT}" /assets/js/translate.js /deploy.json /api/auth-config; do
               q=""
               if [ "$path" = "/" ] || [ "$path" = "/deploy.json" ]; then q="$CACHE_BUST"; fi
               code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" -A "$UA" "$URL$path$q" || echo ERR)
@@ -126,13 +126,15 @@ jobs:
               if [ "$path" = "/deploy.json" ]; then cp /tmp/site-check.out /tmp/deploy.json; fi
               if [ "$path" = "/api/auth-config" ]; then cp /tmp/site-check.out /tmp/auth-config.json; fi
               if [ "$path" = "/assets/js/app.js?v=${SHORT}" ]; then cp /tmp/site-check.out /tmp/app.js; fi
+              if [ "$path" = "/assets/js/gh-api.js?v=${SHORT}" ]; then cp /tmp/site-check.out /tmp/gh-api.js; fi
             done
             if [ "$bad" = "0" ] && python3 .github/ci/verify_deploy.py \
               --sha "$EXPECTED_SHA" \
               --deploy-json /tmp/deploy.json \
               --index-html /tmp/index.out \
               --auth-config /tmp/auth-config.json \
-              --app-js /tmp/app.js; then
+              --app-js /tmp/app.js \
+              --gh-api-js /tmp/gh-api.js; then
               VERIFIED=1
               echo "::endgroup::"
               break
@@ -152,6 +154,15 @@ jobs:
             -X POST -H "Content-Type: application/json" -d '{"token":""}' "$URL/api/session")
           echo "CI 验证部署 POST /api/session（空 token）-> HTTP $code"
           [ "$code" = "400" ] || { echo "::error::/api/session 验证返回 $code"; exit 1; }
+          # /api/token 是浏览器直连 GitHub 的取 key 端点，必须已部署
+          code=$(curl -sS -m 20 -o /tmp/token-check.out -w "%{http_code}" -A "$UA" "$URL/api/token")
+          echo "CI 验证部署 GET /api/token（未登录）-> HTTP $code"
+          [ "$code" = "401" ] || { echo "::error::/api/token 验证返回 $code"; exit 1; }
+          # 旧互动端点应已下放为 410（防止线上跑着旧 Worker）
+          code=$(curl -sS -m 20 -o /tmp/love-check.out -w "%{http_code}" -A "$UA" \
+            -X POST -H "Content-Type: application/json" -d '{"slug":"x"}' "$URL/api/love")
+          echo "CI 验证部署 POST /api/love（旧端点）-> HTTP $code"
+          [ "$code" = "410" ] || { echo "::error::/api/love 应返回 410，实际 $code"; exit 1; }
           echo "::notice::CI 验证部署通过：提交 ${SHORT} 已上线并在页面底部展示"
 
       # 无论成功/失败/跳过都收口，保证日志里一定有 ci 的终态供轮询判定

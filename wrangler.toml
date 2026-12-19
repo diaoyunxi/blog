@@ -12,7 +12,8 @@ binding = "ASSETS"
 # 未命中资产时由资产层直接回 index.html（SPA 回退），不再把请求丢给 Worker；
 # /api/* 等仍由 run_worker_first 先跑 Worker。
 not_found_handling = "single-page-application"
-# 只有这些路径先跑 Worker（GitHub 登录态 / 后续动态 API），其余请求资产层直出
+# 只有这些路径先跑 Worker（会话 cookie / 部署状态查询），其余请求资产层直出。
+# Worker 不再访问 api.github.com：GitHub API 全部由浏览器 assets/js/gh-api.js 直连。
 run_worker_first = ["/auth", "/oauth", "/logout", "/api/*"]
 
 # ── Worker Secrets（不写入仓库，用 `wrangler secret put` 或 Cloudflare 控制台配置）──

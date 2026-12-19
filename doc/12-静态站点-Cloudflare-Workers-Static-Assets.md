@@ -33,12 +33,13 @@
  ├── GET /interactions/users/<login>.json → 该用户的互动归档（优化①）
  ├── GET /auth /oauth /logout → Worker：GitHub OAuth 登录态
  ├── GET /api/auth-config     → Worker：登录方式可用性（OAuth 是否配置）
- ├── POST /api/login          → Worker：PAT 直接登录（校验并写 cookie）（见 15-GitHub-登录态.md）
- ├── GET /api/me              → Worker：当前登录态（不含 key）
- ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
- ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
- ├── POST /api/session        → Worker：浏览器直连 GitHub 校验 PAT 后写临时 cookie（零出站）
- ├── GET /api/progress        → Worker：CI / 部署状态轮询（需求⑦）
+ ├── POST /api/session        → Worker：浏览器直连校验 PAT 后写临时 cookie（零出站）
+ ├── POST /api/login          → /api/session 兼容别名（CI 自检用）
+ ├── GET /api/me              → Worker：当前登录态（纯读 cookie，不含 key）
+ ├── GET /api/token           → Worker：把 cookie 里的 key 回传同源前端（零出站）
+ ├── GET /api/progress        → Worker：Cloudflare 部署状态（ci 参数由前端传入，需求⑦）
+ ├── POST /api/love /comment /new-post → 410：已下放浏览器
+ ├── 浏览器直连 api.github.com → gh-api.js：登录校验 / 互动 / 投稿 / Actions 轮询
  ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章，见 20-单语文章机器翻译.md）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
@@ -113,9 +114,10 @@ Workers 的计费单位是「**Worker 脚本被调用的次数**」，不是 HTT
 
 **已上线的动态路径**：`/auth`、`/oauth`、`/logout`、`/api/*` 已登记在
 `wrangler.toml` 的 `[assets].run_worker_first`，由 `worker.js` 顶部「扩展点」分派
-（`/api/me` 登录态，`/api/auth-config` 登录方式可用性，`/api/login` PAT 登录，
-`/api/love`、`/api/comment`、`/api/new-post` 互动与投稿，
-`/api/progress` 进度条轮询）。`/new`、`/me`、`/post/*` 未命中资产时由资产层的
+（`/api/me` 登录态，`/api/auth-config` 登录方式可用性，`/api/session` 与
+`/api/login` 会话写入，`/api/token` 回传 key，`/api/progress` Cloudflare 部署状态查询，
+旧互动端点返回 410）。**Worker 不再访问 `api.github.com`**，GitHub API 全部由浏览器
+`assets/js/gh-api.js` 直连。`/new`、`/me`、`/post/*` 未命中资产时由资产层的
 `single-page-application` 直接回 `index.html`，无需进 Worker（Worker 内另有 ASSETS binding 兜底）。
 GitHub 登录态链路见 [15-GitHub-登录态.md](15-GitHub-登录态.md)，
 互动写入链路见 [16-互动与投稿.md](16-互动与投稿.md)，

@@ -64,6 +64,7 @@ def main():
         # 本站 CSS/JS 引用必须带本次部署版本号，避免 immutable 缓存钉死旧 app.js
         assert f'/assets/js/app.js?v={SHORT}' in html
         assert f'/assets/js/translate.js?v={SHORT}' in html
+        assert f'/assets/js/gh-api.js?v={SHORT}' in html
         assert f'/assets/css/base.css?v={SHORT}' in html
         assert '"/assets/js/app.js"' not in html, '不能残留无版本号的 app.js 引用'
         assert f'/assets/css/base.css?v={SHORT}' in (work / 'dist/404.html').read_text(encoding='utf-8')
@@ -74,11 +75,13 @@ def main():
         auth = work / 'auth-config.json'
         auth.write_text(json.dumps({'oauth_configured': False, 'pat_enabled': True}), encoding='utf-8')
         app_js = str(work / 'dist/assets/js/app.js')
+        gh_api_js = str(work / 'dist/assets/js/gh-api.js')
         base = [sys.executable, str(VERIFY), '--sha', SHA,
                 '--deploy-json', str(work / 'dist/deploy.json'),
                 '--index-html', str(work / 'dist/index.html'),
                 '--auth-config', str(auth),
-                '--app-js', app_js]
+                '--app-js', app_js,
+                '--gh-api-js', gh_api_js]
         r = run(base)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'CI 验证部署' in r.stdout
@@ -131,6 +134,15 @@ def main():
         r = run(cmd)
         assert r.returncode == 1 and '出站校验版' in r.stdout
         print('PASS 旧版 Worker 出站校验前端 → 验证失败')
+
+        # 线上 gh-api.js 是旧版（缺浏览器端 GitHub API 层）必须被挡下
+        old_gh = work / 'old-gh-api.js'
+        old_gh.write_text('var old = true;', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(gh_api_js)] = str(old_gh)
+        r = run(cmd)
+        assert r.returncode == 1 and '不是浏览器端 GitHub API 层' in r.stdout
+        print('PASS 线上 gh-api.js 缺浏览器端实现 → 验证失败')
 
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
         auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')

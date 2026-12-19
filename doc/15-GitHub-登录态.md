@@ -22,11 +22,14 @@
               → 取 login 与已验证主邮箱（emails 失败回退 /user.email）
               → classic PAT 从 x-oauth-scopes 判断缺 public_repo 时给 warning
          → 校验通过后 POST /api/session，Worker 只做格式校验并写 cookie，零外部子请求
-   兼容端点 POST /api/login（handlePatLogin）：由 Worker 自身校验 PAT，保留给 CI 自检；
-        主流程不用它，因为部分 Cloudflare 边缘节点出站 api.github.com 会稳定 525
+   OAuth 方式（/auth → /oauth）：
+         → Worker 用 client_secret 换 token（OAuth 协议要求，github.com 非 REST API）
+         → 302 到 /#gh_login_token=<token>，前端 consumeOAuthHash() 清 hash、
+           浏览器直连 /user 与 /user/emails 校验 → POST /api/session 写 cookie
+   兼容端点 POST /api/login 是 /api/session 的别名，保留给 CI 自检
    两条链路统一 applySessionCookies：
    → Set-Cookie: blog_key（HttpOnly，临时 key）+ blog_email（前端可读）+ blog_login（GitHub 用户名）
-   → OAuth 为 302 回 /；PAT 为 200 JSON，前端刷新页面进入登录态
+   → /api/session 为 200 JSON，前端刷新页面进入登录态
 ```
 
 **未配置 OAuth App 时**：弹窗里 OAuth 选项灰显，PAT 选项是唯一可用方式，
@@ -37,8 +40,7 @@
 **525 与 PAT**：525 是 Cloudflare 边缘出站 TLS 握手失败，不是 PAT 无效、也不是 OAuth 未配置。
 它是 zone/节点级确定性差异（`workers.dev` 属于 Cloudflare 管理的 zone，用户改不了出站设置），
 所以可能「国内 100% 复现、美国 CI 节点全好」，同节点重试也不会好转。
-主流程已改为浏览器直连 GitHub 校验 + `/api/session` 写 cookie，登录这一步不再经 Worker 出站，
-因此不会再撞 525；点赞/评论/新文章等仍需 Worker 出站，在受影响节点上依旧可能失败。
+现全部 GitHub API 操作已下放浏览器直连，Worker 完全不访问 `api.github.com`，该链路被彻底绕开。
 详见 README「出站 TLS 握手失败（Error 525）」。
 
 前端 `initAuth()` 调 `/api/me` 判断是否登录并展示邮箱与「退出」；`/logout` 清 cookie。
@@ -52,10 +54,12 @@
 | `/auth` | 发起 OAuth，跳 GitHub 授权页 |
 | `/oauth` | GitHub 回调（OAuth App 的 Authorization callback URL 填 `https://<站点域名>/oauth`） |
 | `/api/auth-config` | 返回 `{oauth_configured, oauth_scope, pat_enabled}`，登录弹窗据此禁用 OAuth 选项 |
-| `/api/login` | POST `{token}` 用 PAT 登录：校验 `/user`、取邮箱与 login、写 cookie；响应**不回传 token** |
-| `/api/me` | 返回 `{logged_in, email, login, scope}`，**绝不回传 key**；`login` 供个人页定位自己的归档 json |
-| `/api/love` / `/api/comment` / `/api/new-post` | 用登录态 key 调 GitHub API（见 16-互动与投稿.md） |
-| `/api/progress` | 用登录态 key 查 Actions run 判 CI 阶段（见 17-进度条与部署闭环.md） |
+| `/api/session` | POST `{token, email, login}`，浏览器已直连 GitHub 校验过，Worker 只校验格式并写 cookie |
+| `/api/login` | `/api/session` 的兼容别名（CI 自检用） |
+| `/api/me` | 返回 `{logged_in, email, login, scope}`，纯读 cookie、**绝不回传 key** |
+| `/api/token` | 同源校验后把 cookie 里的 key 回传给前端内存（浏览器直连 GitHub 用） |
+| `/api/love` / `/api/comment` / `/api/new-post` | 410，已下放浏览器（见 16-互动与投稿.md） |
+| `/api/progress` | 只查 Cloudflare deployments，`ci` 由前端直连 Actions API 判定后传入 |
 | `/logout` | 清除临时 cookie 并回首页 |
 
 | Cookie | 内容 | 属性 |
@@ -65,14 +69,14 @@
 | `blog_login` | GitHub 登录名，供 `/api/me` 与个人页使用 | Secure / SameSite=Lax / 8h |
 | `blog_oauth_state` | 一次性 CSRF state | HttpOnly / Secure / SameSite=Lax / 10min，回调后清除 |
 
-`blog_login` 在登录时一次性写入：`/api/me` 优先读它，**刷新页面不再打 GitHub API**；
-旧会话没有该 cookie 时才回退查一次 `/user`（失败降级为空 login，不影响登录态）。
-这是「刷新页面偶发 Error 1101」的根治措施之一，见 [README 异常兜底](../README.md)。
+`blog_login` 在登录时一次性写入：`/api/me` 纯读 cookie，**刷新页面零外部请求**；
+旧会话没有该 cookie 时 login 为空（前端可用 `/api/token` 直连 `/user` 补齐，不影响登录态）。
 
 按原设计：**不用 JWT、不存 KV 或任何服务端存储**；会话只在浏览器 cookie 中。
-`worker.js` 导出 `loginKey(request)`，点赞 / 评论 / 新文章（需求④⑤⑥，见
-[16-互动与投稿.md](16-互动与投稿.md)）以及后续进度条轮询（需求⑦）
-直接从 cookie 读取该 key 调用 GitHub API，不需要再落盘会话。
+`worker.js` 的 `loginKey(request)` 现在只服务 `/api/me` 与 `/api/token`；
+点赞 / 评论 / 新文章 / Actions 轮询全部由浏览器 `assets/js/gh-api.js` 直连 GitHub API，
+token 经 `/api/token` 取出后只放内存变量，**绝不写 localStorage/sessionStorage**。
+`/api/token` 校验 `Sec-Fetch-Site` / `Origin` 只允许同源，响应 `no-store`。
 
 ### 配置
 
