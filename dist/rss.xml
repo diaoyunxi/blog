@@ -5,7 +5,7 @@
     <link>https://diaoyunxi-blog.pages.dev</link>
     <description>由 Issue 驱动的 AI 双语博客</description>
     <language>zh-CN</language>
-    <lastBuildDate>Sat, 19 Dec 2026 09:12:49 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 19 Dec 2026 09:27:13 GMT</lastBuildDate>
     <item>
       <title>用 Transformer 生图会怎样？与生成文本的区别</title>
       <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/Transformer%E7%94%9F%E5%9B%BE%E4%B8%8E%E6%96%87%E6%9C%AC%E7%94%9F%E6%88%90%E5%AF%B9%E6%AF%94/</link>
@@ -19,6 +19,13 @@
       <guid isPermaLink="false">人工智能/生成式模型/文生图扩散原理/文本扩散生成</guid>
       <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
       <description>讲解如何把图像扩散模型的理论迁移到离散的 token 序列上生成文本，核心机制、代表方法与对比</description>
+    </item>
+    <item>
+      <title>网页返回时滚动位置为何有的能恢复有的不行：scrollRestoration 与浏览器历史机制</title>
+      <link>https://diaoyunxi-blog.pages.dev/post/%E5%89%8D%E7%AB%AF/%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%BA%E5%88%B6/scrollRestoration%E4%B8%8E%E5%8E%86%E5%8F%B2%E8%BF%94%E5%9B%9E/</link>
+      <guid isPermaLink="false">前端/浏览器机制/scrollRestoration与历史返回</guid>
+      <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+      <description>解释为什么有的网页点返回能回到上次阅读位置、有的不行（且与锚点 # 无关），讲清 history.scrollRestoration、HTML5 History API 与 SPA/MPA 在滚动恢复上的差异，并给出可落地的修复方案。</description>
     </item>
     <item>
       <title>Rust 常用 UI 框架详解与适用场景</title>

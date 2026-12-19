@@ -1,0 +1,17 @@
+{
+  "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+  "title": "网页返回时滚动位置为何有的能恢复有的不行：scrollRestoration 与浏览器历史机制",
+  "date": "2026-12-19",
+  "lang": "zh-CN",
+  "tags": [
+    "浏览器机制",
+    "scrollRestoration",
+    "历史记录",
+    "单页应用",
+    "前端"
+  ],
+  "summary": "解释为什么有的网页点返回能回到上次阅读位置、有的不行（且与锚点 # 无关），讲清 history.scrollRestoration、HTML5 History API 与 SPA/MPA 在滚动恢复上的差异，并给出可落地的修复方案。",
+  "source_issue": "https://github.com/diaoyunxi/blog/issues/32",
+  "cn": "/blog/前端/浏览器机制/scrollRestoration与历史返回/cn.md",
+  "en": null
+}
