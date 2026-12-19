@@ -37,6 +37,7 @@
  ├── GET /api/me              → Worker：当前登录态（不含 key）
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
+ ├── POST /api/session        → Worker：浏览器直连 GitHub 校验 PAT 后写临时 cookie（零出站）
  ├── GET /api/progress        → Worker：CI / 部署状态轮询（需求⑦）
  ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章，见 20-单语文章机器翻译.md）

@@ -1446,7 +1446,19 @@
       if (e.key === "Escape" && !overlay.hidden) closeLoginModal();
     });
 
-    form.addEventListener("submit", function (e) {
+    // 浏览器直连 GitHub 校验 PAT，再交给 Worker 写 cookie。
+    // 不走 Worker 出站子请求：Cloudflare 部分边缘节点到 api.github.com 的 TLS 握手
+    // 稳定失败（525），而 workers.dev 的 zone 出站设置用户不可配置。
+    // GitHub REST API 支持任意源 CORS 且预检允许 Authorization；不要加
+    // X-GitHub-Api-Version 等头，它不在 Allow-Headers 白名单里会导致预检失败。
+    function ghDirect(path, token) {
+      return fetch("https://api.github.com" + path, {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" },
+      });
+    }
+
+    form.addEventListener("submit", async function (e) {
       e.preventDefault();
       var input = document.getElementById("pat-input");
       var msg = document.getElementById("login-msg");
@@ -1460,40 +1472,57 @@
       submit.disabled = true;
       submit.textContent = t("loginSubmitting");
       msg.hidden = true;
-      fetch("/api/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token }),
-      })
-        .then(function (r) {
-          return r.json().catch(function () { return {}; }).then(function (d) {
-            return { ok: r.ok, d: d };
-          });
-        })
-        .then(function (res) {
-          if (!res.ok || !res.d.ok) {
-            var e = new Error(res.d.error || t("loginFailed"));
-            e.outbound = !!res.d.outbound_error;
-            throw e;
-          }
-          input.value = "";
-          if (res.d.warning) {
-            // 权限不足时让用户先看到提示，再刷新进入登录态
-            msg.hidden = false;
-            msg.textContent = res.d.warning;
-            setTimeout(function () { window.location.reload(); }, 1800);
-          } else {
-            window.location.reload();
-          }
-        })
-        .catch(function (err) {
-          msg.hidden = false;
-          msg.textContent = ((err && err.message) || t("loginFailed"))
-            + (err && err.outbound ? "（可直接再点一次「登入」重试；Worker 已自动重试 3 次）" : "");
-          submit.disabled = false;
-          submit.textContent = t("loginPatSubmit");
+      try {
+        var u = await ghDirect("/user", token);
+        if (u.status === 401) throw new Error("PAT 无效或已过期");
+        if (!u.ok) throw new Error("GitHub 校验失败（HTTP " + u.status + "），请稍后重试");
+        var user = await u.json();
+        if (!user || !user.login) throw new Error("GitHub 未返回用户名，PAT 可能权限不足");
+
+        var em = await ghDirect("/user/emails", token);
+        var list = em.ok ? await em.json() : [];
+        var picked = Array.isArray(list)
+          ? (list.find(function (x) { return x.primary && x.verified; })
+             || list.find(function (x) { return x.verified; }))
+          : null;
+        var email = (picked && picked.email) || user.email || "";
+        if (!email) throw new Error("无法读取已验证邮箱，PAT 需要 user:email 权限");
+
+        // CORS expose 含 X-OAuth-Scopes；fine-grained PAT 不返回该头，不误报
+        var scopes = (u.headers.get("x-oauth-scopes") || "").split(",")
+          .map(function (s) { return s.trim(); }).filter(Boolean);
+        var warning = scopes.length && !scopes.some(function (s) { return s === "repo" || s === "public_repo"; })
+          ? "该 PAT 缺少 public_repo 权限，点赞 / 评论 / 请求新文章可能失败" : "";
+
+        // 校验通过后才把 token 交给 Worker 写 HttpOnly cookie（Worker 不再出站 GitHub）
+        var r = await fetch("/api/session", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: token, email: email, login: user.login }),
         });
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok || !d.ok) throw new Error(d.error || t("loginFailed"));
+
+        input.value = "";
+        if (warning) {
+          msg.hidden = false;
+          msg.textContent = warning;
+          setTimeout(function () { window.location.reload(); }, 1800);
+        } else {
+          window.location.reload();
+        }
+      } catch (err) {
+        var text = (err && err.message) || t("loginFailed");
+        // TypeError 一般是浏览器到 api.github.com 的网络/CORS 失败，不是本站 525
+        if (err instanceof TypeError) {
+          text = "浏览器直连 GitHub 失败，请检查网络后再试（" + text + "）";
+        }
+        msg.hidden = false;
+        msg.textContent = text;
+        submit.disabled = false;
+        submit.textContent = t("loginPatSubmit");
+      }
     });
   }
 

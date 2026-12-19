@@ -123,6 +123,15 @@ def main():
         assert r.returncode == 1 and '缺少 PAT 登录逻辑' in r.stdout
         print('PASS 线上 app.js 缺 PAT 逻辑 → 验证失败')
 
+        # 旧版前端（Worker 出站校验）必须被挡下，否则部分边缘节点稳定 525
+        old_js = work / 'old-app.js'
+        old_js.write_text('fetch("/api/session", {method:"POST"}); login-pat', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(old_js)
+        r = run(cmd)
+        assert r.returncode == 1 and '出站校验版' in r.stdout
+        print('PASS 旧版 Worker 出站校验前端 → 验证失败')
+
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
         auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')
         d2 = work / 'dist/deploy2.json'

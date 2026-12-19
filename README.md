@@ -344,17 +344,31 @@ Cloudflare 会把失败作为**一个 `status=525` 的 Response** 返回给 `fet
 社区报告其与边缘节点的后量子混合出站加密、目标源站是否支持 `X25519MLKEM768` key group 有关，
 且只在部分边缘节点复现 [citation:12][citation:14]。`api.github.com` 正是这类源站之一。
 
-**为什么只有 PAT 登录会撞上**：全站纯浏览、OAuth（未配置）、空 token 校验都不发外部子请求；
-`POST /api/login` 是唯一立刻由 Worker 向 `api.github.com` 连发 `/user` 与 `/user/emails` 的路径，
-所以页面一切正常、一点「登入」就 525。CI runner 从 IAD 节点连续 3 次探测都拿到 401
-（GitHub 正常拒绝无效令牌），说明链路本身可用，属节点/地区相关的间歇性握手失败。
+**为什么是「我 100% 复现、CI 测 3 次全好」**：这不是随机抖动，而是**边缘节点/zone 级的确定性差异**。
+出站后量子加密是 **zone 级设置**，且会影响「该 zone 上 Worker 发出的任何 `fetch()`」[citation:14]；
+`blog.diaoyunxi3878.workers.dev` 属于 **`workers.dev` 这个 Cloudflare 管理的 zone**，用户无法改它的
+SSL/TLS 出站策略。CI runner 在 GitHub 的美国网络，请求落到 IAD 节点，出站到 `api.github.com` 正常，
+用真实 PAT 连测 3 次全 200；国内访问被路由到另一批边缘节点，若该节点的出站 key group 与
+`api.github.com` 不匹配，则**每一次**握手都失败 → 100% 复现。同一节点内重试 3 次毫无帮助，
+所以「稍后再试」只对间歇性节点有效，对地区确定性节点无效。
 
-**处理**：`gh()` 把 525（以及 GET 的 `status=0` 网络异常）识别为可重试，最多 3 次；
-525 表示握手阶段就失败、请求没到 GitHub，因此 POST 写操作重试也安全（不会重复创建 Issue/写文件）。
-`outboundHint()` 给出明确提示「Cloudflare 到 GitHub 的 TLS 握手失败（525）…请稍后再试或换个网络」，
-并带 `outbound_error` 让前端追加「可直接再点一次登入」，不会误报成「PAT 无效或已过期」。
-回归用例见 `test_worker_525.mjs`。若持续复现，可在 Cloudflare 控制台
-SSL/TLS → 概述 → 配置 →「源站连接与后量子加密」检查合规要求设置 [citation:14]。
+**主登录链路已彻底绕开这条路**：`app.js` 的 `ghDirect()` 由**浏览器直连**
+`https://api.github.com/user` 与 `/user/emails` 校验 PAT，校验通过后才 `POST /api/session`，
+由 Worker 只做格式校验并写三个临时 cookie，**不再发任何外部子请求**。
+GitHub REST API 官方支持任意源 CORS、预检明确允许 `Authorization`[citation:1]，
+站点 CSP `connect-src` 本就含 `https://api.github.com`；注意不要加 `X-GitHub-Api-Version`
+等头（不在 `Access-Control-Allow-Headers` 白名单，会令预检失败）。
+`/api/session` 不校验 PAT 真伪并不降低安全性：key 本来就是用户自给的令牌、不落服务端存储，
+伪造 `login`/`email` 只影响展示，后续写操作一律用 key 调 GitHub API，无效 key 自然失败。
+`/api/login`（Worker 出站校验）保留作兼容端点与 CI 自检，主流程不再使用。
+
+**辅助兜底**：`gh()` 仍对 525（及 GET 的 `status=0`）自动重试最多 3 次，525 时请求没到 GitHub，
+故 POST 写操作重试安全；`outboundHint()` 给出明确提示而非误报「PAT 无效」。
+**剩余影响**：点赞 / 评论 / 请求新文章 / 进度条仍需 Worker 出站 GitHub API，
+在 100% 失败的那个节点上依旧会 525。根治要么把站点绑到自有域名并接入自己的 Cloudflare zone，
+在 SSL/TLS → 概述 → 配置 →「源站连接与后量子加密」关闭合规要求[citation:14]；
+要么等 Cloudflare 修复出站后量子握手兼容问题（社区已有 bug 报告）[citation:12][citation:13]。
+回归用例见 `test_worker_525.mjs` 与 `test_pat_session.mjs`。
 
 ## 安全提示（重要）
 
@@ -416,7 +430,8 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── GET /interactions/users/<login>.json → 该用户的互动归档（优化①）
  ├── GET /auth /oauth /logout → Worker：GitHub OAuth 登录态
  ├── GET /api/auth-config     → Worker：登录方式可用性（OAuth 是否配置）
- ├── POST /api/login          → Worker：PAT 直接登录（校验并写 cookie）
+ ├── POST /api/session        → Worker：浏览器直连校验后写临时 cookie（零出站，避开 525）
+ ├── POST /api/login          → Worker：PAT 登录兼容端点（自身校验，CI 自检用）
  ├── GET /api/me              → Worker：当前登录态（不含 key）
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章

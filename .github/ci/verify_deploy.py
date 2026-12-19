@@ -34,7 +34,10 @@ def verify(sha, deploy_json, index_html, auth_config, app_js):
     assert f'/assets/js/app.js?v={short}' in html, f"index.html 未引用带 v={short} 的 app.js"
     assert f'/assets/js/translate.js?v={short}' in html, f"index.html 未引用带 v={short} 的 translate.js"
     js = pathlib.Path(app_js).read_text(encoding="utf-8")
-    assert '"/api/login"' in js and "login-pat" in js, "线上 app.js 缺少 PAT 登录逻辑"
+    assert "/api/session" in js and "login-pat" in js, "线上 app.js 缺少 PAT 登录逻辑"
+    # 必须是「浏览器直连 GitHub 校验」的新前端，避免旧版走 Worker 出站被 525 钉死
+    assert "https://api.github.com" in js and "ghDirect" in js, \
+        "线上 app.js 仍是 Worker 出站校验版（部分边缘节点会稳定 525）"
 
     a = load_json(auth_config)
     assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"

@@ -147,6 +147,11 @@ jobs:
             -X POST -H "Content-Type: application/json" -d '{"token":""}' "$URL/api/login")
           echo "CI 验证部署 POST /api/login（空 token）-> HTTP $code"
           [ "$code" = "400" ] || { echo "::error::/api/login 验证返回 $code"; exit 1; }
+          # 浏览器直连校验后的会话写入端点也必须已部署（Worker 不再出站 GitHub）
+          code=$(curl -sS -m 20 -o /tmp/session-check.out -w "%{http_code}" -A "$UA" \
+            -X POST -H "Content-Type: application/json" -d '{"token":""}' "$URL/api/session")
+          echo "CI 验证部署 POST /api/session（空 token）-> HTTP $code"
+          [ "$code" = "400" ] || { echo "::error::/api/session 验证返回 $code"; exit 1; }
           echo "::notice::CI 验证部署通过：提交 ${SHORT} 已上线并在页面底部展示"
 
       # 无论成功/失败/跳过都收口，保证日志里一定有 ci 的终态供轮询判定

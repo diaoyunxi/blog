@@ -261,18 +261,52 @@ function handleAuthConfig(env) {
   }, 200);
 }
 
+// 兼容 classic（ghp_/gho_/ghu_/ghs_/ghr_）、fine-grained（github_pat_）与其它长 token
+const PAT_RE = /^(gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|[A-Za-z0-9_]{32,})$/;
+function validPat(token) {
+  return typeof token === "string" && token.length <= 256 && PAT_RE.test(token);
+}
+function safeEmail(s) {
+  const v = String(s == null ? "" : s).trim().slice(0, 200);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : "";
+}
+
+// /api/session：浏览器已直连 GitHub 校验过 PAT 后，只把 token 交给 Worker 写临时 cookie。
+// 关键：Worker 不再向 api.github.com 发子请求。Cloudflare 部分边缘节点的出站 TLS
+// 握手会稳定返回 525（与 zone 的后量子混合出站设置有关，workers.dev 用户不可配置），
+// 此时任何服务端校验路径都 100% 失败；浏览器直连 GitHub API 走自己的网络栈，绕开该链路。
+// GitHub REST API 官方支持任意源 CORS 且预检允许 Authorization（见 README 出站 525 章节），
+// 站点 CSP connect-src 已含 https://api.github.com。
+// 安全口径不变：key 仍是用户自给的 PAT，不落服务端存储，伪造 login/email 只影响展示，
+// 后续写操作一律用 key 调 GitHub API，无效 key 自然失败。
+function handleSession(request) {
+  return request.json().catch(() => null).then((payload) => {
+    const token = typeof (payload && payload.token) === "string" ? payload.token.trim() : "";
+    if (!validPat(token)) return dynJson({ ok: false, error: "PAT 格式不合法" }, 400);
+    const email = safeEmail(payload && payload.email);
+    if (!email) return dynJson({ ok: false, error: "缺少已验证邮箱，PAT 需要 user:email 权限" }, 400);
+    const login = safeLogin(payload && payload.login);
+    if (!login) return dynJson({ ok: false, error: "缺少 GitHub 用户名" }, 400);
+
+    const headers = dynHeaders({ "Content-Type": "application/json; charset=utf-8" });
+    applySessionCookies(headers, token, email, login);
+    return new Response(JSON.stringify({
+      ok: true, email, login,
+      note: "登录态已写入浏览器临时 cookie（PAT 已由浏览器直连 GitHub 校验）",
+    }), { status: 200, headers });
+  });
+}
+
 // /api/login：直接输入 GitHub Personal Access Token 登录（无需 OAuth App）
-// 口径与 OAuth 完全一致：不落服务端存储，token 只写 HttpOnly 临时 cookie。
+// 旧链路：由 Worker 校验 PAT。保留用于 CI 自检与不便于浏览器直连的环境；
+// 主登录流程已改用 /api/session（浏览器直连校验），避免边缘节点出站 525。
 async function handlePatLogin(request) {
   let payload;
   try { payload = await request.json(); } catch (_) {
     return dynJson({ ok: false, error: "请求体不是合法 JSON" }, 400);
   }
   const token = typeof (payload && payload.token) === "string" ? payload.token.trim() : "";
-  // 兼容 classic（ghp_/gho_/ghu_/ghs_/ghr_）、fine-grained（github_pat_）与其它长 token
-  if (!token || token.length > 256 || !/^(gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|[A-Za-z0-9_]{32,})$/.test(token)) {
-    return dynJson({ ok: false, error: "PAT 格式不合法" }, 400);
-  }
+  if (!validPat(token)) return dynJson({ ok: false, error: "PAT 格式不合法" }, 400);
 
   // 用 /user 校验 token 是否有效，同时拿到 login
   const u = await gh(token, "/user");
@@ -930,6 +964,7 @@ async function handleRequest(request, env, origin, pathname) {
     if (pathname === "/api/me") return handleMe(request, env);
     if (pathname === "/api/auth-config") return handleAuthConfig(env);
     if (pathname === "/api/login" && request.method === "POST") return handlePatLogin(request);
+    if (pathname === "/api/session" && request.method === "POST") return handleSession(request);
     if (pathname === "/logout") return handleLogout();
     if (pathname === "/api/love" && request.method === "POST") return handleInteraction(request, env, "love");
     if (pathname === "/api/comment" && request.method === "POST") return handleInteraction(request, env, "comment");

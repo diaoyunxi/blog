@@ -15,11 +15,15 @@
    │     → 用户授权后 GitHub 回调 /oauth?code=...&state=...
    │     → handleOAuth：校验 state → POST 换 access_token → GET /user/emails 取主邮箱
    │          → GET /user 取 login（失败可降级，不阻断登录）
-   └── 方式二 PAT（POST /api/login）
+   └── 方式二 PAT（浏览器直连校验 + POST /api/session，主流程）
          → 弹窗内填入 Personal Access Token
-         → handlePatLogin：GET /user 校验 token 并取 login → GET /user/emails 取已验证邮箱
-              （emails 失败时回退 /user.email；都没有则 400 提示需要 user:email）
-         → classic PAT 从 x-oauth-scopes 判断缺 public_repo 时返回 warning
+         → app.js 的 ghDirect() 由浏览器直连 https://api.github.com/user 与 /user/emails
+              （GitHub REST API 支持任意源 CORS、预检允许 Authorization；不加 X-GitHub-Api-Version）
+              → 取 login 与已验证主邮箱（emails 失败回退 /user.email）
+              → classic PAT 从 x-oauth-scopes 判断缺 public_repo 时给 warning
+         → 校验通过后 POST /api/session，Worker 只做格式校验并写 cookie，零外部子请求
+   兼容端点 POST /api/login（handlePatLogin）：由 Worker 自身校验 PAT，保留给 CI 自检；
+        主流程不用它，因为部分 Cloudflare 边缘节点出站 api.github.com 会稳定 525
    两条链路统一 applySessionCookies：
    → Set-Cookie: blog_key（HttpOnly，临时 key）+ blog_email（前端可读）+ blog_login（GitHub 用户名）
    → OAuth 为 302 回 /；PAT 为 200 JSON，前端刷新页面进入登录态
@@ -30,10 +34,11 @@
 旧缓存的 `app.js` 若还把「登入」直接跳 `/auth`，`/auth` 会返回 503 引导页指向 PAT 登录，
 并提示强制刷新加载最新前端；本站 CSS/JS 引用构建时带 `?v=<短哈希>`，正常访问不会撞上这个旧缓存。
 
-**525 与 PAT**：若提交 PAT 后看到「Cloudflare 到 GitHub 的 TLS 握手失败（525）」，
-那是 Worker 出站 `fetch("https://api.github.com/user")` 的 TLS 握手失败，
-不是 PAT 无效、也不是 OAuth 未配置。`gh()` 已对 525 自动重试最多 3 次，
-仍失败时返回带 `outbound_error` 的明确提示，可直接再点一次「登入」或换网络重试；
+**525 与 PAT**：525 是 Cloudflare 边缘出站 TLS 握手失败，不是 PAT 无效、也不是 OAuth 未配置。
+它是 zone/节点级确定性差异（`workers.dev` 属于 Cloudflare 管理的 zone，用户改不了出站设置），
+所以可能「国内 100% 复现、美国 CI 节点全好」，同节点重试也不会好转。
+主流程已改为浏览器直连 GitHub 校验 + `/api/session` 写 cookie，登录这一步不再经 Worker 出站，
+因此不会再撞 525；点赞/评论/新文章等仍需 Worker 出站，在受影响节点上依旧可能失败。
 详见 README「出站 TLS 握手失败（Error 525）」。
 
 前端 `initAuth()` 调 `/api/me` 判断是否登录并展示邮箱与「退出」；`/logout` 清 cookie。
