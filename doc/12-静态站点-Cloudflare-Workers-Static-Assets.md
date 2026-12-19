@@ -13,7 +13,7 @@
 |---|---|
 | `pages_build_output_dir` | `[assets].directory = "dist"` |
 | Pages Functions 先于静态资产执行 | 默认资产优先；只有 `run_worker_first` 列出的动态路径先跑 Worker |
-| 自动识别 `index.html` / `404.html` | 需显式声明 `not_found_handling = "404-page"` |
+| 自动识别 `index.html` / `404.html` | 显式声明 `not_found_handling = "single-page-application"`：未命中资产由资产层直出 `index.html`（SPA 回退），不进 Worker；Worker 内取资产还需 `[assets].binding = "ASSETS"` |
 | `_headers` / `_redirects` | Workers 原生同样支持，两个文件保留在 `dist/` 中 |
 
 > ✅ `_headers` / `_redirects` 在 Workers 静态资产里**依然原生生效**，
@@ -43,8 +43,9 @@
 - **全外链**：HTML 通过 `<link>` / `<script src>` 引用 `assets/` 下的样式与脚本，无内联样式表；
   渲染依赖走 CDN（marked / DOMPurify / highlight.js / KaTeX）。
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
-- **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `_redirects` 的
-  `/post/* → /index.html 200` 做 SPA 回退；链接走 History API，中键/新标签页打开等原生行为不受影响。
+- **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由
+  `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`）；
+  链接走 History API，中键/新标签页打开等原生行为不受影响。
 - **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
 - **树形导航栏**：首页主导航与文章页左侧栏共用同一个组件，按「根节点 → 分类 → 年份 → 文章」分组，每层带文章数徽标，文章行展示日期、标签与阅读时长；支持「全部展开 / 全部折叠」与当前文章高亮。配色全部沿用主题变量，图片只描述形状。
 
@@ -103,7 +104,8 @@ Workers 的计费单位是「**Worker 脚本被调用的次数**」，不是 HTT
 **已上线的动态路径**：`/auth`、`/oauth`、`/logout`、`/api/*` 已登记在
 `wrangler.toml` 的 `[assets].run_worker_first`，由 `worker.js` 顶部「扩展点」分派
 （`/api/me` 登录态，`/api/love`、`/api/comment`、`/api/new-post` 互动与投稿，
-`/api/progress` 进度条轮询）。`/new`、`/me` 由 `_redirects` 回退到 SPA 外壳，无需进 Worker。
+`/api/progress` 进度条轮询）。`/new`、`/me`、`/post/*` 未命中资产时由资产层的
+`single-page-application` 直接回 `index.html`，无需进 Worker（Worker 内另有 ASSETS binding 兜底）。
 GitHub 登录态链路见 [15-GitHub-登录态.md](15-GitHub-登录态.md)，
 互动写入链路见 [16-互动与投稿.md](16-互动与投稿.md)，
 进度条轮询见 [17-进度条与部署闭环.md](17-进度条与部署闭环.md)。

@@ -758,10 +758,16 @@ function cacheFor(pathname) {
   return null;
 }
 
-// 取某条静态资产；ASSETS.fetch 期望绝对 URL，host 不影响匹配
-function getAsset(env, request, origin, path) {
-  const req = new Request(new URL(path, origin), request);
-  return env.ASSETS.fetch(req);
+// 取某条静态资产；ASSETS.fetch 期望绝对 URL，host 不影响匹配。
+// 绑定必须来自 wrangler.toml 的 [assets].binding = "ASSETS"。
+// 注意：不能用同源 fetch() 代替 ASSETS.fetch —— Worker fetch 同 zone 的 Worker
+// 会返回 Cloudflare Error 1042（伪装成 200 的 "error code: 1042"）。
+// 绑定缺失时抛明确错误，由主入口的兜底 try/catch 收口，绝不冒泡成 1101。
+async function getAsset(env, request, origin, path) {
+  if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== "function") {
+    throw new Error('ASSETS 绑定缺失：wrangler.toml 的 [assets] 需配置 binding = "ASSETS"');
+  }
+  return env.ASSETS.fetch(new Request(new URL(path, origin), { method: "GET" }));
 }
 
 export default {

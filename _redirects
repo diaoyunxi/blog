@@ -1,11 +1,9 @@
-# Cloudflare Pages 重定向规则
+# Cloudflare Workers 静态资产重定向规则
 # 语法：源路径  目标路径  状态码（缺省 301）
 
 # 将裸 feed 路径规范到 rss.xml
 /feed  /rss.xml  301
 
-# 文章路径回退到 SPA 外壳（真实路径路由：/post/<slug>/）
-# 仅匹配 /post/* 与「请求新文章」/new、「个人页」/me，其余未匹配路径仍走 404.html
-/post/*  /index.html  200
-/new    /index.html   200
-/me     /index.html   200
+# SPA 回退不再写 200 rewrite（会被 wrangler 4 判为无限循环 / code 100324）：
+# 由 wrangler.toml 的 [assets].not_found_handling = "single-page-application" 处理，
+# 未命中资产时资产层直接返回 index.html；Worker 内另有 ASSETS binding 兜底。

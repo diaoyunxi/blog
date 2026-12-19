@@ -277,6 +277,12 @@ Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出�
 
 - `gh()` 把 `fetch` 与响应读取包进 try/catch，网络异常转 `{ok:false, status:0}` 结构化失败，
   各端点据此返回 502 / 降级结果，绝不冒泡；
+- `[assets]` 必须显式写 `binding = "ASSETS"`，否则 `env.ASSETS` 不存在，SPA 路径会整页 502/1101；
+  `not_found_handling = "single-page-application"` 让未命中资产由资产层直出 `index.html`，
+  `/api/*` 等仍由 `run_worker_first` 先跑 Worker。`deploy-worker.yml` 固定 `wranglerVersion: "4"`
+  以保证这些 `[assets]` 配置被完整上传；
+- `getAsset()` 只走 `ASSETS.fetch`：绝不用同源 `fetch()` 代替（Worker fetch 同 zone 的另一个
+  Worker 会触发 **Error 1042**）；绑定缺失/异常时抛明确错误，由主入口兜底收口；
 - `export default.fetch` 整体 try/catch：`/api/*`、`/auth`、`/oauth`、`/logout` 返回 502 JSON，
   页面与静态请求尽量退回 SPA 外壳（都不行才纯文本 502），并记录 `console.error`。
 
@@ -354,7 +360,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
 - **全外链**：HTML 通过 `<link>` / `<script src>` 引用 `assets/` 下的样式与脚本，无内联样式表；
   渲染依赖走 CDN（marked / DOMPurify / highlight.js / KaTeX）。
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
-- **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `_redirects` 的 `/post/* → /index.html 200` 做 SPA 回退；
+- **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`，不再写 200 rewrite）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
 - **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
 

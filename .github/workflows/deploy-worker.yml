@@ -70,6 +70,8 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # [assets] 的 binding / not_found_handling 需要 wrangler 4 才能完整上传
+          wranglerVersion: "4"
           command: deploy
 
       - name: 上报阶段：Cloudflare 部署完成
