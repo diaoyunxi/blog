@@ -287,6 +287,7 @@
     var pr = await ensureInteractionPR(f.login, path);
     return {
       ok: true, kind: kind, slug: slug, path: path, fork: f.forkName,
+      at: entry.at, name: entry.name,
       commit: w.commit, pr: pr.url, pr_number: pr.number, pr_created: pr.created,
       note: pr.note || "", message: "已提交到你的 fork，同步 PR 合并并部署后显示",
     };
@@ -306,17 +307,21 @@
     return { ok: true, number: r.data.number, url: r.data.html_url, message: "Issue 已创建，Agent 将自动生成文章" };
   }
 
-  // 需求⑦：直连查 GitHub Actions runs，判定 CI 阶段
-  async function ciStatus(sinceMs, sha) {
+  // 需求⑦：直连查 GitHub Actions runs，判定 CI 阶段。
+  // excludeSha 是发起互动时线上 deploy.json 的 sha：对应它的 run 属于「互动之前」的部署，
+  // 必须排除，否则进度条会把上一次已完成的 CI 当成本次，立刻显示完成（进度条不准的主因）。
+  async function ciStatus(sinceMs, excludeSha) {
     var q = "/repos/" + UPSTREAM + "/actions/runs?per_page=20&created=%3E%3D"
       + encodeURIComponent(new Date(sinceMs - 60000).toISOString());
     var rr = await api(q);
     if (!rr.ok || !rr.data || !Array.isArray(rr.data.workflow_runs)) {
       throw new Error("查询 CI 运行失败（" + rr.status + "）" + apiMessage(rr));
     }
-    var runs = rr.data.workflow_runs.filter(function (x) { return x.name === DEPLOY_WORKFLOW; });
-    var run = sha ? (runs.find(function (x) { return x.head_sha === sha; }) || null) : null;
-    if (!run) run = runs[0] || null;
+    var runs = rr.data.workflow_runs.filter(function (x) {
+      return x.name === DEPLOY_WORKFLOW && (!excludeSha || x.head_sha !== excludeSha);
+    });
+    runs.sort(function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); });
+    var run = runs[0] || null;
     var info = run ? {
       id: run.id, status: run.status, conclusion: run.conclusion || "",
       sha: run.head_sha, url: run.html_url, created_at: run.created_at,
@@ -326,9 +331,52 @@
     return { ci: status, run: info };
   }
 
+  // 读线上实际生效的部署版本。deploy.json 是 no-store，带 ?t= 再加 no-store 破缓存。
+  async function liveDeploy() {
+    var r = await fetch("/deploy.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return { ok: false, sha: "", short: "" };
+    var d = await r.json().catch(function () { return {}; });
+    return { ok: true, sha: typeof d.sha === "string" ? d.sha : "", short: d.short || "", time: d.time || "" };
+  }
+
+  // 进度条「准」的最终判据：本次互动记录是否真的出现在站点产物里。
+  // 只看 CI run / Cloudflare deployments 会被别人的部署或上一次部署误判为完成。
+  async function liveInteraction(slug, kind, at) {
+    if (!slug || !at) return false;
+    var path = "/blog/" + slug.split("/").map(encodeURIComponent).join("/")
+      + "/interactions.json?t=" + Date.now();
+    var r = await fetch(path, { cache: "no-store" });
+    if (!r.ok) return false;
+    var d = await r.json().catch(function () { return null; });
+    var arr = d && Array.isArray(d[kind]) ? d[kind] : [];
+    return arr.some(function (x) { return x && x.at === at; });
+  }
+
+  // 纯决策函数（可单测）：只有 CI 成功 + 新部署上线 + 本次改动在站点可见，才算完成
+  function progressDecision(o) {
+    var ci = o && o.ci ? o.ci : "pending";
+    var deploy = o && o.deployStatus ? o.deployStatus : "pending";
+    var timedOut = !!(o && o.timedOut);
+    var status = "running";
+    if (ci === "failed") status = "failed";
+    else if (ci === "done" && deploy === "done" && o && o.live) status = "done";
+    if (timedOut && status !== "done") status = "failed";
+    return {
+      status: status,
+      stages: [
+        { key: "github_api", status: "done" },
+        { key: "ci", status: ci },
+        { key: "deploy", status: deploy },
+        { key: "refresh", status: status === "done" ? "running" : "pending" },
+      ],
+    };
+  }
+
   root.BlogGh = {
     token: token, clearToken: clearToken, api: api,
     interact: interact, newPost: newPost, ciStatus: ciStatus,
+    liveDeploy: liveDeploy, liveInteraction: liveInteraction,
+    progressDecision: progressDecision,
     // 内部函数暴露给回归测试使用
     _internal: {
       ghPath: ghPath, safeSlug: safeSlug, normalizeInteractions: normalizeInteractions,

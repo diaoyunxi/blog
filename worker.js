@@ -335,7 +335,8 @@ function cfAuth(env) {
   return null;
 }
 
-// 查部署列表，返回「since 之后是否有新部署」
+// 查部署列表，返回「since 之后是否有新部署」。仅作为进度条 detail 展示，
+// 是否刷新由前端按线上产物（deploy.json sha + 本次互动记录）判定。
 async function cfDeployStatus(env, sinceMs) {
   const auth = cfAuth(env);
   if (!auth) {
@@ -363,7 +364,8 @@ async function cfDeployStatus(env, sinceMs) {
   return {
     checked: true,
     via: auth.via,
-    status: latest && latest >= sinceMs - 5000 ? "done" : "pending",
+    // 严格晚于发起时刻：原先的 -5000 容忍窗口会把「互动之前」的部署算成本次完成
+    status: latest && latest >= sinceMs ? "done" : "pending",
     latest: latest ? new Date(latest).toISOString() : "",
     detail: latest ? `最近部署 ${new Date(latest).toISOString()}` : "暂无部署记录",
   };

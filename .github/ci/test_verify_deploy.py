@@ -135,6 +135,16 @@ def main():
         assert r.returncode == 1 and '出站校验版' in r.stdout
         print('PASS 旧版 Worker 出站校验前端 → 验证失败')
 
+        # 线上 app.js 是旧版进度条（无基线 sha / 线上产物核对）必须被挡下
+        old_prog = work / 'old-progress-app.js'
+        old_prog.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+                            'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(old_prog)
+        r = run(cmd)
+        assert r.returncode == 1 and '旧版进度条' in r.stdout
+        print('PASS 线上 app.js 旧版进度条 → 验证失败')
+
         # 线上 gh-api.js 是旧版（缺浏览器端 GitHub API 层）必须被挡下
         old_gh = work / 'old-gh-api.js'
         old_gh.write_text('var old = true;', encoding='utf-8')

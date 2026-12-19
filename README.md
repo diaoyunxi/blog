@@ -44,7 +44,7 @@ assets/
 build.mjs                  # 构建脚本：扫描 blog/ → posts.json / rss.xml / sitemap.xml → dist/
                            #   + 抽 front matter 为 meta.json（优化③）+ 算标签距离 similarity.json
 package.json               # npm run build
-worker.js                  # Worker 动态入口：登录态（OAuth / PAT）、互动与进度条 API + 资产兜底
+worker.js                  # Worker 动态入口：登录态 cookie、部署状态查询 + 资产兜底
 wrangler.toml              # Workers + Static Assets 配置（[assets] + run_worker_first 动态路径）
 _headers / _redirects      # 静态资产响应头与重定向（Workers 原生支持）
 ```
@@ -257,13 +257,25 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 
 右下角浮动图标在点赞 / 评论 / 请求新文章提交成功后自动出现，点击展开显示
 「请求 GitHub API → 运行 CI → Cloudflare 部署 → 自动刷新」四个阶段。
-前端每 5 秒调 `/api/progress?since=...`：Worker 用**登录态 key** 查 GitHub Actions run 判 CI 阶段，
-用 **Worker 侧的 Cloudflare API key 或 global key** 查 deployments 判部署阶段（凭据不下发浏览器）。
+**准确性口径（修复「进度条不准」）**：旧版只看「时间窗内是否有 deploy run / 是否有新部署」，
+会把**上一次部署或别人触发的部署**当成本次，刚提交就显示完成并刷新，但互动数据其实还没合并。
+现在以**线上产物是否真的生效**为准：
+
+- 发起时读线上 `/deploy.json` 的 `sha` 作为基线，存 `sessionStorage`；
+  `BlogGh.ciStatus()` 排除 `head_sha === 基线` 的旧 run，只认此后的新部署 run。
+- 部署阶段要求线上 `/deploy.json` 的 sha 相对基线变化、且与本次 CI run 的 `head_sha` 一致；
+  Worker 的 `/api/progress` 只查 Cloudflare deployments 作**展示 detail**，不再作为完成判据。
+- 最终判据：点赞/评论由 `BlogGh.liveInteraction()` 核对本次 `at` 记录是否出现在
+  `/blog/<slug>/interactions.json` 里；请求新文章则要求至少有一次新构建上线。
+  只有 `BlogGh.progressDecision()` 判定 done 才刷新，否则继续轮询并显示「等待本次内容生效」。
+
+前端每 5 秒走一次「浏览器判 CI → Worker 查 CF detail → 线上产物核对」组合，
 完成后自动刷新，刷新前把滚动位置写进 `#pos=<y>`，加载后 `restoreScrollFromHash()` 回到原位置并抹掉 hash。
 15 分钟超时或失败会停下并提供「立即刷新」。
 
-**优化②（sha 对比替代 Cloudflare 轮询）按要求不实现**；未配 Worker 侧 Cloudflare 凭据时，
-降级为「CI 成功即视为部署完成」。完整口径见 [doc/17-进度条与部署闭环.md](doc/17-进度条与部署闭环.md)。
+**优化②（sha 对比替代 Cloudflare 轮询）按要求不实现**；Worker 侧 Cloudflare 凭据只影响
+detail 展示，不影响是否刷新。回归用例见 `test_progress.mjs`，完整口径见
+[doc/17-进度条与部署闭环.md](doc/17-进度条与部署闭环.md)。
 
 ## 数据结构与性能（优化①③）
 
@@ -337,8 +349,9 @@ Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出�
   页面与静态请求尽量退回 SPA 外壳（都不行才纯文本 502），并记录 `console.error`。
 
 此外 `/api/progress` 的 `since` 夹到合理时间范围防 `RangeError`；
-`/api/me` 优先读 `blog_login` cookie，刷新页面零外部请求。前端 `initAuth`、`pollProgress` 对失败均有容错与重试。
-回归用例见 `test_worker_1101.mjs`（模拟 GitHub 抖动、资产层异常、极端 since）。
+`/api/me` 纯读 cookie、刷新页面零外部请求。前端 `initAuth`、`pollProgress` 对失败均有容错与重试。
+回归用例见 `test_worker_1101.mjs`（模拟 GitHub 抖动、资产层异常、极端 since）与
+`test_progress.mjs`（进度条误判场景）。
 
 ## 出站 TLS 握手失败（Error 525）
 

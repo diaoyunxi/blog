@@ -67,6 +67,7 @@
         progressWaiting: "正在等待部署…",
         progressFinished: "部署完成，正在刷新…",
         progressFailedTitle: "部署未完成，可稍后重试",
+        progressWaitingLive: "部署已上线，正在等待本次内容生效…",
         progressGitHubApi: "请求 GitHub API",
         progressCi: "运行 CI",
         progressDeploy: "Cloudflare 部署",
@@ -154,6 +155,7 @@
         progressWaiting: "Waiting for deployment…",
         progressFinished: "Deployed, refreshing…",
         progressFailedTitle: "Deployment did not finish, try again later",
+        progressWaitingLive: "Deployed, waiting for this change to go live…",
         progressGitHubApi: "GitHub API request",
         progressCi: "Running CI",
         progressDeploy: "Cloudflare deploy",
@@ -973,7 +975,7 @@
         .then(function (d) {
           showInteractionMsg(d.duplicated ? (d.message || t("loved")) : t("interactionPending"), false);
           if (after) after(d);
-          if (!d.duplicated) startDeployProgress();
+          if (!d.duplicated) startDeployProgress({ type: "interaction", slug: slug, kind: kind, at: d.at });
         })
         .catch(function (e) { showInteractionMsg(e.message || t("submitFailed"), true); })
         .then(function () {
@@ -1067,7 +1069,7 @@
               msg.appendChild(a);
             }
             form.reset();
-            startDeployProgress();
+            startDeployProgress({ type: "issue", number: d.number });
           })
           .catch(function (err) { setMsg(err.message || t("submitFailed"), true); })
           .then(function () { if (submitBtn) submitBtn.disabled = false; });
@@ -1078,6 +1080,8 @@
   /* ---------- 部署进度条（需求⑦） ---------- */
   var PROGRESS_SINCE_KEY = "blog-progress-since";
   var PROGRESS_POS_KEY = "blog-refresh-pos";
+  var PROGRESS_EXPECT_KEY = "blog-progress-expect";
+  var PROGRESS_BASE_SHA_KEY = "blog-progress-base-sha";
   var PROGRESS_STAGE_LABEL = {
     github_api: "progressGitHubApi",
     ci: "progressCi",
@@ -1088,7 +1092,17 @@
   var progressLoading = false;
 
   function clearProgressStorage() {
-    try { sessionStorage.removeItem(PROGRESS_SINCE_KEY); } catch (e) {}
+    try {
+      sessionStorage.removeItem(PROGRESS_SINCE_KEY);
+      sessionStorage.removeItem(PROGRESS_EXPECT_KEY);
+      sessionStorage.removeItem(PROGRESS_BASE_SHA_KEY);
+    } catch (e) {}
+  }
+  function readProgress(key) {
+    try { return sessionStorage.getItem(key) || ""; } catch (e) { return ""; }
+  }
+  function writeProgress(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) {}
   }
 
   // 刷新前把滚动位置写进 #，刷新后恢复（笔记要求「url 带 # 回到刷新前位置」）
@@ -1150,72 +1164,80 @@
       if (d.deploy && d.deploy.detail) bits.push(d.deploy.detail);
       if (d.run && d.run.url) bits.push("CI #" + d.run.id);
       if (d.timed_out) bits.push(t("progressFailed"));
+      if (d.waiting_live) bits.push(t("progressWaitingLive"));
       detailEl.textContent = bits.join(" · ");
     }
     if (refreshBtn) refreshBtn.hidden = d.status !== "failed";
   }
 
+  // 进度条不准的根因：旧实现只按「时间窗内是否有 deploy run / 是否有新部署」判定，
+  // 会把上一次部署或别人触发的部署当成本次，刚提交就显示完成并刷新，但数据根本没合并。
+  // 新口径：记录发起时的线上 sha 作为基线，CI run 排除该基线；
+  // 最终必须在线上产物里真的看到本次改动（liveInteraction / 新部署 sha）才刷新。
   function pollProgress() {
     if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
-    var since = "";
-    try { since = sessionStorage.getItem(PROGRESS_SINCE_KEY) || ""; } catch (e) {}
+    var since = readProgress(PROGRESS_SINCE_KEY);
     if (!since || progressLoading) return;
     var sinceMs = Date.parse(since);
     if (isNaN(sinceMs)) { clearProgressStorage(); return; }
+    var baseSha = readProgress(PROGRESS_BASE_SHA_KEY);
+    var expect = null;
+    try { expect = JSON.parse(readProgress(PROGRESS_EXPECT_KEY) || "null"); } catch (e) {}
     progressLoading = true;
-    // CI 阶段由浏览器直连 GitHub Actions API 判定；Worker 只查 Cloudflare deployments
-    // （CF 凭据不下发浏览器），两者合并成进度条视图。Worker 不再访问 api.github.com。
-    window.BlogGh.ciStatus(sinceMs, "")
-      .then(function (ci) {
-        return fetch("/api/progress?since=" + encodeURIComponent(since) + "&ci=" + encodeURIComponent(ci.ci),
-          { credentials: "same-origin" })
-          .then(function (r) {
-            return r.json().catch(function () { return {}; }).then(function (d) {
-              if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
-              return d;
-            });
-          })
-          .then(function (d) { return { ci: ci, deploy: d }; });
-      })
-      .then(function (x) {
-        var ci = x.ci.ci;
-        var deployStatus = x.deploy.deploy_status || "pending";
-        var timedOut = Date.now() - sinceMs > 15 * 60 * 1000;
-        var overall = "running";
-        if (ci === "failed") overall = "failed";
-        else if (ci === "done" && deployStatus === "done") overall = "done";
-        if (timedOut && overall !== "done") overall = "failed";
-        renderProgress({
-          status: overall,
-          stages: [
-            { key: "github_api", status: "done" },
-            { key: "ci", status: ci },
-            { key: "deploy", status: deployStatus },
-            { key: "refresh", status: overall === "done" ? "running" : "pending" },
-          ],
-          deploy: x.deploy.deploy,
-          run: x.ci.run,
-          timed_out: timedOut,
-        });
-        if (overall === "done") {
-          clearProgressStorage();
-          setTimeout(refreshPageWithHash, 1200);
-          return;
-        }
-        if (overall === "failed" || timedOut) return;
-        progressTimer = setTimeout(pollProgress, 5000);
-      })
-      .catch(function (e) {
-        var detail = document.getElementById("deploy-progress-detail");
-        if (detail) detail.textContent = e.message || t("submitFailed");
-        progressTimer = setTimeout(pollProgress, 8000);
-      })
-      .then(function () { progressLoading = false; });
+
+    Promise.all([
+      window.BlogGh.ciStatus(sinceMs, baseSha),
+      window.BlogGh.liveDeploy(),
+    ]).then(async function (arr) {
+      var ci = arr[0].ci;
+      var live = arr[1];
+      // Cloudflare deployments 详情仅用于展示；CI 成功后才查，凭据仍在 Worker 内
+      var dep = await fetch("/api/progress?since=" + encodeURIComponent(since)
+          + "&ci=" + encodeURIComponent(ci), { credentials: "same-origin" })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .catch(function () { return {}; }) || {};
+      // 部署阶段：CI 成功后，线上 deploy.json 的 sha 必须相对基线变化，且与本次 run 的 sha 一致
+      var targetSha = (arr[0].run && arr[0].run.sha) ? arr[0].run.sha : "";
+      var deployStatus = "pending";
+      if (ci === "done") {
+        deployStatus = (live.ok && live.sha && live.sha !== baseSha
+          && (!targetSha || live.sha === targetSha)) ? "done" : "running";
+      }
+      // 最终判据：本次改动是否已真的上线
+      var liveOk = false;
+      if (expect && expect.type === "interaction") {
+        liveOk = await window.BlogGh.liveInteraction(expect.slug, expect.kind, expect.at);
+      } else if (live.ok && live.sha && live.sha !== baseSha) {
+        // 新文章（Issue → Agent → 新构建）：至少要有一次新的构建真正上线
+        liveOk = true;
+      }
+      var timedOut = Date.now() - sinceMs > 15 * 60 * 1000;
+      var dec = window.BlogGh.progressDecision({
+        ci: ci, deployStatus: deployStatus, live: liveOk, timedOut: timedOut,
+      });
+      renderProgress({
+        status: dec.status, stages: dec.stages,
+        deploy: dep.deploy || null, run: arr[0].run, timed_out: timedOut,
+        waiting_live: ci === "done" && deployStatus === "done" && !liveOk,
+      });
+      if (dec.status === "done") {
+        clearProgressStorage();
+        setTimeout(refreshPageWithHash, 1200);
+        return;
+      }
+      if (dec.status === "failed" || timedOut) return;
+      progressTimer = setTimeout(pollProgress, 5000);
+    }).catch(function (e) {
+      var detail = document.getElementById("deploy-progress-detail");
+      if (detail) detail.textContent = e.message || t("submitFailed");
+      progressTimer = setTimeout(pollProgress, 8000);
+    }).then(function () { progressLoading = false; });
   }
 
-  function startDeployProgress() {
+  function startDeployProgress(expect) {
     var since = new Date().toISOString();
-    try { sessionStorage.setItem(PROGRESS_SINCE_KEY, since); } catch (e) {}
+    writeProgress(PROGRESS_SINCE_KEY, since);
+    writeProgress(PROGRESS_EXPECT_KEY, JSON.stringify(expect || null));
     var box = document.getElementById("deploy-progress");
     var panel = document.getElementById("deploy-progress-panel");
     var toggle = document.getElementById("deploy-progress-toggle");
@@ -1231,7 +1253,14 @@
         { key: "refresh", status: "pending" },
       ],
     });
-    pollProgress();
+    // 先取线上当前的部署 sha 作为基线：之后的 CI / 部署判定都相对它，避免误用旧部署
+    window.BlogGh.liveDeploy().then(function (d) {
+      writeProgress(PROGRESS_BASE_SHA_KEY, d.ok ? d.sha : "");
+      pollProgress();
+    }).catch(function () {
+      writeProgress(PROGRESS_BASE_SHA_KEY, "");
+      pollProgress();
+    });
   }
 
   function initDeployProgress() {
