@@ -2,125 +2,125 @@
 <rss version="2.0">
   <channel>
     <title>diaoyunxi · 博客</title>
-    <link>https://diaoyunxi-blog.pages.dev</link>
+    <link>https://blog.diaoyunxi3878.workers.dev</link>
     <description>由 Issue 驱动的 AI 双语博客</description>
     <language>zh-CN</language>
-    <lastBuildDate>Sat, 19 Dec 2026 09:27:13 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 19 Dec 2026 13:23:41 GMT</lastBuildDate>
     <item>
       <title>用 Transformer 生图会怎样？与生成文本的区别</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/Transformer%E7%94%9F%E5%9B%BE%E4%B8%8E%E6%96%87%E6%9C%AC%E7%94%9F%E6%88%90%E5%AF%B9%E6%AF%94/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/Transformer%E7%94%9F%E5%9B%BE%E4%B8%8E%E6%96%87%E6%9C%AC%E7%94%9F%E6%88%90%E5%AF%B9%E6%AF%94/</link>
       <guid isPermaLink="false">人工智能/生成式模型/Transformer生图与文本生成对比</guid>
       <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
       <description>对比 Transformer 用于文本生成与图像生成时的 token 化、位置编码、推理范式、规模算力等差异，并剖析自回归与扩散两条路线的取舍</description>
     </item>
     <item>
       <title>扩散模型用于文本生成</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/%E6%96%87%E7%94%9F%E5%9B%BE%E6%89%A9%E6%95%A3%E5%8E%9F%E7%90%86/%E6%96%87%E6%9C%AC%E6%89%A9%E6%95%A3%E7%94%9F%E6%88%90/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/%E6%96%87%E7%94%9F%E5%9B%BE%E6%89%A9%E6%95%A3%E5%8E%9F%E7%90%86/%E6%96%87%E6%9C%AC%E6%89%A9%E6%95%A3%E7%94%9F%E6%88%90/</link>
       <guid isPermaLink="false">人工智能/生成式模型/文生图扩散原理/文本扩散生成</guid>
       <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
       <description>讲解如何把图像扩散模型的理论迁移到离散的 token 序列上生成文本，核心机制、代表方法与对比</description>
     </item>
     <item>
       <title>网页返回时滚动位置为何有的能恢复有的不行：scrollRestoration 与浏览器历史机制</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E5%89%8D%E7%AB%AF/%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%BA%E5%88%B6/scrollRestoration%E4%B8%8E%E5%8E%86%E5%8F%B2%E8%BF%94%E5%9B%9E/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E5%89%8D%E7%AB%AF/%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%BA%E5%88%B6/scrollRestoration%E4%B8%8E%E5%8E%86%E5%8F%B2%E8%BF%94%E5%9B%9E/</link>
       <guid isPermaLink="false">前端/浏览器机制/scrollRestoration与历史返回</guid>
       <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
       <description>解释为什么有的网页点返回能回到上次阅读位置、有的不行（且与锚点 # 无关），讲清 history.scrollRestoration、HTML5 History API 与 SPA/MPA 在滚动恢复上的差异，并给出可落地的修复方案。</description>
     </item>
     <item>
       <title>Rust 常用 UI 框架详解与适用场景</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E5%90%8E%E7%AB%AF/GUI%E6%A1%86%E6%9E%B6/Rust%E5%B8%B8%E7%94%A8UI%E6%A1%86%E6%9E%B6%E4%B8%8E%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E5%90%8E%E7%AB%AF/GUI%E6%A1%86%E6%9E%B6/Rust%E5%B8%B8%E7%94%A8UI%E6%A1%86%E6%9E%B6%E4%B8%8E%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF/</link>
       <guid isPermaLink="false">后端/GUI框架/Rust常用UI框架与适用场景</guid>
       <pubDate>Sun, 15 Nov 2026 00:00:00 GMT</pubDate>
       <description>介绍 Rust 生态里几款主流的 UI 框架（Tauri / Slint / egui / iced），逐一说明其原理、代码风格与最适场景。</description>
     </item>
     <item>
       <title>llama.cpp 的 llama-server：本地 LLM 服务指南</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/llama-server%E6%9C%AC%E5%9C%B0LLM%E6%9C%8D%E5%8A%A1/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/llama-server%E6%9C%AC%E5%9C%B0LLM%E6%9C%8D%E5%8A%A1/</link>
       <guid isPermaLink="false">人工智能/生成式模型/llama-server本地LLM服务</guid>
       <pubDate>Tue, 10 Nov 2026 00:00:00 GMT</pubDate>
       <description>介绍 llama.cpp 中 llama-server 的定位、组成、快速上手、关键参数、API 用法、安全注意与常见坑。</description>
     </item>
     <item>
       <title>CORS 跨域共享机制：原理、初衷、优缺点与绕过方法</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E5%90%8E%E7%AB%AF/Web%E5%AE%89%E5%85%A8/CORS%E8%B7%A8%E5%9F%9F%E5%85%B1%E4%BA%AB%E6%9C%BA%E5%88%B6/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E5%90%8E%E7%AB%AF/Web%E5%AE%89%E5%85%A8/CORS%E8%B7%A8%E5%9F%9F%E5%85%B1%E4%BA%AB%E6%9C%BA%E5%88%B6/</link>
       <guid isPermaLink="false">后端/Web安全/CORS跨域共享机制</guid>
       <pubDate>Sat, 07 Nov 2026 00:00:00 GMT</pubDate>
       <description>从同源策略的约束出发，讲清 CORS 的 HTTP 头机制、简单请求与预检流程、配置优缺点，以及常见绕过与攻击手段。</description>
     </item>
     <item>
       <title>OpenClaw与DeepSeek Harness对比</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/OpenClaw%E4%B8%8EDeepSeek%20Harness%E5%AF%B9%E6%AF%94/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/OpenClaw%E4%B8%8EDeepSeek%20Harness%E5%AF%B9%E6%AF%94/</link>
       <guid isPermaLink="false">人工智能/智能体应用/OpenClaw与DeepSeek Harness对比</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>OpenClaw开源助手</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/OpenClaw%E5%BC%80%E6%BA%90%E5%8A%A9%E6%89%8B/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/OpenClaw%E5%BC%80%E6%BA%90%E5%8A%A9%E6%89%8B/</link>
       <guid isPermaLink="false">人工智能/智能体应用/OpenClaw开源助手</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>page-agent的MCP Server配置与用法</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/page-agent%E7%9A%84MCP%20Server%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%94%A8%E6%B3%95/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/page-agent%E7%9A%84MCP%20Server%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%94%A8%E6%B3%95/</link>
       <guid isPermaLink="false">人工智能/智能体应用/page-agent的MCP Server配置与用法</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>开源智能体</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/%E5%BC%80%E6%BA%90%E6%99%BA%E8%83%BD%E4%BD%93/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/%E5%BC%80%E6%BA%90%E6%99%BA%E8%83%BD%E4%BD%93/</link>
       <guid isPermaLink="false">人工智能/智能体应用/开源智能体</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>文生图扩散原理</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/%E6%96%87%E7%94%9F%E5%9B%BE%E6%89%A9%E6%95%A3%E5%8E%9F%E7%90%86/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/%E6%96%87%E7%94%9F%E5%9B%BE%E6%89%A9%E6%95%A3%E5%8E%9F%E7%90%86/</link>
       <guid isPermaLink="false">人工智能/生成式模型/文生图扩散原理</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>看板娘组件</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E5%89%8D%E7%AB%AF/%E5%8D%9A%E5%AE%A2%E8%A3%85%E9%A5%B0/%E7%9C%8B%E6%9D%BF%E5%A8%98%E7%BB%84%E4%BB%B6/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E5%89%8D%E7%AB%AF/%E5%8D%9A%E5%AE%A2%E8%A3%85%E9%A5%B0/%E7%9C%8B%E6%9D%BF%E5%A8%98%E7%BB%84%E4%BB%B6/</link>
       <guid isPermaLink="false">前端/博客装饰/看板娘组件</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>页内智能体</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E5%89%8D%E7%AB%AF/%E7%BD%91%E9%A1%B5%E5%A2%9E%E5%BC%BA/%E9%A1%B5%E5%86%85%E6%99%BA%E8%83%BD%E4%BD%93/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E5%89%8D%E7%AB%AF/%E7%BD%91%E9%A1%B5%E5%A2%9E%E5%BC%BA/%E9%A1%B5%E5%86%85%E6%99%BA%E8%83%BD%E4%BD%93/</link>
       <guid isPermaLink="false">前端/网页增强/页内智能体</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>Rust异步运行时Tokio</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E5%90%8E%E7%AB%AF/%E5%BC%82%E6%AD%A5%E8%BF%90%E8%A1%8C%E6%97%B6/Rust%E5%BC%82%E6%AD%A5%E8%BF%90%E8%A1%8C%E6%97%B6Tokio/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E5%90%8E%E7%AB%AF/%E5%BC%82%E6%AD%A5%E8%BF%90%E8%A1%8C%E6%97%B6/Rust%E5%BC%82%E6%AD%A5%E8%BF%90%E8%A1%8C%E6%97%B6Tokio/</link>
       <guid isPermaLink="false">后端/异步运行时/Rust异步运行时Tokio</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>极简路由框架</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E5%90%8E%E7%AB%AF/%E6%A1%86%E6%9E%B6/%E6%9E%81%E7%AE%80%E8%B7%AF%E7%94%B1%E6%A1%86%E6%9E%B6/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E5%90%8E%E7%AB%AF/%E6%A1%86%E6%9E%B6/%E6%9E%81%E7%AE%80%E8%B7%AF%E7%94%B1%E6%A1%86%E6%9E%B6/</link>
       <guid isPermaLink="false">后端/框架/极简路由框架</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>进阶包工具原理</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E5%85%B7/%E5%8C%85%E7%AE%A1%E7%90%86%E5%99%A8/%E8%BF%9B%E9%98%B6%E5%8C%85%E5%B7%A5%E5%85%B7%E5%8E%9F%E7%90%86/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E5%85%B7/%E5%8C%85%E7%AE%A1%E7%90%86%E5%99%A8/%E8%BF%9B%E9%98%B6%E5%8C%85%E5%B7%A5%E5%85%B7%E5%8E%9F%E7%90%86/</link>
       <guid isPermaLink="false">系统工具/包管理器/进阶包工具原理</guid>
       <pubDate></pubDate>
       <description></description>
     </item>
     <item>
       <title>自制谱规范</title>
-      <link>https://diaoyunxi-blog.pages.dev/post/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E5%85%B7/%E6%B8%B8%E6%88%8F%E8%B0%B1%E9%9D%A2/%E8%87%AA%E5%88%B6%E8%B0%B1%E8%A7%84%E8%8C%83/</link>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E5%85%B7/%E6%B8%B8%E6%88%8F%E8%B0%B1%E9%9D%A2/%E8%87%AA%E5%88%B6%E8%B0%B1%E8%A7%84%E8%8C%83/</link>
       <guid isPermaLink="false">系统工具/游戏谱面/自制谱规范</guid>
       <pubDate></pubDate>
       <description></description>

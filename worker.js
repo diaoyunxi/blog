@@ -615,7 +615,7 @@ const PROGRESS_STAGES = [
 // Cloudflare 凭据：优先 API Token，其次 Global API Key + Email
 function cfAuth(env) {
   const account = env.CLOUDFLARE_ACCOUNT_ID || "";
-  const script = env.CLOUDFLARE_WORKER_NAME || "diaoyunxi-blog";
+  const script = env.CLOUDFLARE_WORKER_NAME || "blog";
   if (env.CLOUDFLARE_API_TOKEN && account) {
     return { headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}` }, account, script, via: "api_token" };
   }

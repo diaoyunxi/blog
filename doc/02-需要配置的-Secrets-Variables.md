@@ -19,12 +19,12 @@
 | `ABORT_ON_CONFLICT` | Variables | 可选 | PR 冲突时放弃合并并留言，默认 `true` |
 | `CLOUDFLARE_API_TOKEN` | Secrets | 部署用 | Cloudflare API Token（需 **Workers Scripts 编辑**权限，不是 Pages 权限） |
 | `CLOUDFLARE_ACCOUNT_ID` | Secrets | 部署用 | Cloudflare Account ID |
-| `SITE_URL` | Variables | 推荐 | RSS / sitemap 使用的站点根地址；迁移后设为 workers.dev 或自定义域名 |
+| `SITE_URL` | Variables | 推荐 | RSS / sitemap 根地址；当前 `https://blog.diaoyunxi3878.workers.dev`，绑定自定义域名后改之 |
 | `GITHUB_CLIENT_ID` | Worker Secret | 登录用 | GitHub OAuth App 的 Client ID，配在 Cloudflare Worker 上 |
 | `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用 | GitHub OAuth App 的 Client Secret，配在 Cloudflare Worker 上 |
 | `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
 | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Worker Secret / Variable | 进度条用 | Worker 侧代查部署状态；或 `CLOUDFLARE_GLOBAL_API_KEY` + `CLOUDFLARE_EMAIL` |
-| `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 查部署用，默认 `diaoyunxi-blog` |
+| `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 查部署用，默认 `blog` |
 
 > 前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 属于
 > **Cloudflare Worker Secrets**，用 `npx wrangler secret put <名称>` 或在 Cloudflare 控制台配置，
@@ -32,5 +32,10 @@
 > [15-GitHub-登录态.md](15-GitHub-登录态.md)。
 >
 > 同名的 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 在 **Actions** 里用于 `wrangler deploy`，
-> 在 **Worker** 里用于进度条查部署状态，两边各配一次。未配 Worker 侧时进度条按 CI 成功近似判定，
+> 在 **Worker** 里用于进度条查部署状态。Worker 侧无需手动配置：
+> `deploy-worker.yml` 每次部署成功后会用 Actions 的 Token 调 `.github/ci/sync_worker_secrets.py`
+> 自动同步到 `blog` Worker。未同步成功时进度条按 CI 成功近似判定，
 > 见 [17-进度条与部署闭环.md](17-进度条与部署闭环.md)。
+>
+> `CLOUDFLARE_WORKER_NAME` 是进度条查 deployments 用的 script 名，默认 `blog`，
+> 必须与 `wrangler.toml` 的 `name` 一致。

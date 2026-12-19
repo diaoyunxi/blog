@@ -42,14 +42,15 @@
 ### 配置
 
 1. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App：
-   - Homepage URL：`https://<站点域名>/`
-   - Authorization callback URL：`https://<站点域名>/oauth`
+   - Homepage URL：`https://blog.diaoyunxi3878.workers.dev/`
+   - Authorization callback URL：`https://blog.diaoyunxi3878.workers.dev/oauth`
+   - （绑定自定义域名后改成对应域名，两边保持一致）
 2. 把 Client ID / Client Secret 配到 **Cloudflare Worker Secrets**（不是 GitHub Actions Secrets）：
 
 ```bash
 npx wrangler secret put GITHUB_CLIENT_ID
 npx wrangler secret put GITHUB_CLIENT_SECRET
-# 或在 Cloudflare 控制台 → Workers & Pages → diaoyunxi-blog → Settings → Variables and Secrets
+# 或在 Cloudflare 控制台 → Workers & Pages → blog → Settings → Variables and Secrets
 ```
 
 可选 `[vars]` / Worker variable：`GITHUB_OAUTH_SCOPE`，默认 `user:email public_repo`

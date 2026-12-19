@@ -17,7 +17,7 @@ const DIST = join(ROOT, "dist");
 const BLOG = join(ROOT, "blog");
 
 // 站点根地址（部署到 Cloudflare Pages 后按需修改，例如 https://你的域名）
-const SITE_URL = process.env.SITE_URL || "https://diaoyunxi-blog.pages.dev";
+const SITE_URL = process.env.SITE_URL || "https://blog.diaoyunxi3878.workers.dev";
 const SITE_TITLE = "diaoyunxi · 博客";
 const SITE_DESC = "由 Issue 驱动的 AI 双语博客";
 

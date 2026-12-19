@@ -77,10 +77,11 @@ npm install
 SITE_URL=https://你的域名 npm run deploy   # = node build.mjs && wrangler deploy
 ```
 
-> 首次部署会创建名为 `diaoyunxi-blog` 的 Worker，默认地址为
-> `https://diaoyunxi-blog.<账户子域>.workers.dev`。绑定自定义域名后请把 `SITE_URL` 设为该域名，
-> 否则 RSS / sitemap 仍指向旧的 Pages 地址。确认 Workers 正常后即可删除原 Pages 项目，
-> 避免两套部署并存。
+> `wrangler.toml` 的 `name = "blog"`，部署目标就是账户里已存在的 `blog` Worker
+> （2026-11-08 创建的旧 Worker，会被本次部署覆盖）。默认地址为
+> `https://blog.diaoyunxi3878.workers.dev`，`build.mjs` 的默认 `SITE_URL` 已与之对齐。
+> 绑定自定义域名后请把 Actions Variable `SITE_URL` 设为该域名，否则 RSS / sitemap 仍指向 workers.dev 地址。
+> GitHub OAuth App 的回调也要用同一个域名：`https://<站点域名>/oauth`。
 
 ### 请求计费与扩展 Worker 功能
 

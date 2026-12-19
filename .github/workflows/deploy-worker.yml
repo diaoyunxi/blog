@@ -77,6 +77,30 @@ jobs:
         run: |
           python .github/ci/ci_stage.py deploy done "Worker 已发布，静态资产已生效"
 
+      # 进度条轮询要在 Worker 内代查 deployments，凭据需作为 Worker secrets 存在。
+      # Worker 改名/重建后自动同步，避免进度条降级为「按 CI 成功近似判定」。
+      - name: 同步进度条轮询凭据到 Worker
+        if: steps.guard.outputs.enabled == 'true' && steps.deploy.outcome == 'success'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SCRIPT: blog
+        run: python3 .github/ci/sync_worker_secrets.py
+
+      # workers.dev 对脚本类 UA 会返回 1010，用浏览器 UA 做真实可用性自检
+      - name: 站点自检
+        if: steps.guard.outputs.enabled == 'true' && steps.deploy.outcome == 'success'
+        run: |
+          set -euo pipefail
+          URL="https://blog.diaoyunxi3878.workers.dev"
+          for path in / /posts.json; do
+            code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" \
+              -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
+              "$URL$path")
+            echo "站点自检 $path -> HTTP $code, $(wc -c < /tmp/site-check.out) bytes"
+            [ "$code" = "200" ] || { echo "::warning::站点自检 $path 返回 $code"; }
+          done
+
       # 无论成功/失败/跳过都收口，保证日志里一定有 ci 的终态供轮询判定
       - name: 上报阶段：CI 终态
         if: always()

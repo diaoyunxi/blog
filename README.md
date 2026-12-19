@@ -68,7 +68,7 @@ _headers / _redirects      # 静态资产响应头与重定向（Workers 原生�
 | `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用 | GitHub OAuth App 的 Client Secret（同上） |
 | `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
 | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Worker Secret / Variable | 进度条用 | Worker 侧代查部署状态；或用 `CLOUDFLARE_GLOBAL_API_KEY` + `CLOUDFLARE_EMAIL` |
-| `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 进度条查部署用，默认 `diaoyunxi-blog` |
+| `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 进度条查部署用，默认 `blog` |
 
 > 上表前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 与进度条用的
 > `CLOUDFLARE_*` 是 **Cloudflare Worker Secrets / Variables**，配在 Worker 上，不是 Actions 里。
@@ -350,7 +350,9 @@ npm run build     # = node build.mjs
 
 **方式一（推荐，CI 自动部署）**：已内置 `.github/workflows/deploy-worker.yml`，配置好
 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` 两个 Secret 后，`main` 每次推送自动构建并
-`wrangler deploy`（`wrangler.toml` 的 `[assets]` 挂载 `dist/`，动态路径由 `run_worker_first` 先跑 Worker）。
+`wrangler deploy`（`wrangler.toml` 的 `name = "blog"`、`[assets]` 挂载 `dist/`，动态路径由 `run_worker_first` 先跑 Worker）。
+部署目标是账户里已存在的 `blog` Worker，站点地址 `https://blog.diaoyunxi3878.workers.dev`；
+部署成功后 CI 会自动同步进度条轮询所需的 Worker secrets 并做站点自检。
 未配置这两个 Secret 时该 workflow 安全跳过。
 
 **方式二（手动）**：`npm install && npx wrangler deploy`。
