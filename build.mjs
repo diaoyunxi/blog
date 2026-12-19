@@ -5,6 +5,8 @@
         并把站点文件打包进 dist/（Workers Static Assets 目录）。
    优化③：构建阶段把每篇 md 开头的 front matter 抽成同目录 meta.json，
         dist 里的 md 只留纯正文；源码 blog/ 保持不动（Agent 仅能写 .md）。
+   猜你想看：基于 md front matter 的 tags 计算「每篇 ↔ 其它各篇」的 Jaccard 距离
+        （不与自己算），全量写入 dist/similarity.json，前端取前 2 个展示。
    每次 push 由 CI 重新运行，自动纳入新增文章与互动数据。
    ============================================================ */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync, statSync, rmSync } from "node:fs";
@@ -91,6 +93,70 @@ function buildPosts() {
   }
   posts.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   return posts;
+}
+
+/* ---------- 猜你想看：基于 tags 的文章距离（构建时全量计算） ----------
+   - 距离 = Jaccard 距离：1 - |A∩B| / |A∪B|（A、B 为两篇文章的标签集合）
+   - 只与其它文章算，明确跳过自己；无标签 / 无并集时距离为 1（最远）
+   - 同距离时的稳定次序：共享标签多 → 分类路径重合多 → 日期新 → slug 字典序
+   - 结果写入 dist/similarity.json：每篇对应「所有其它文章」的有序距离列表，
+     前端只取前 2 个；posts.json 另存 similar（前 2 个 slug）便于外部消费。 */
+function tagSet(post) {
+  const m = new Map();
+  for (const raw of Array.isArray(post.tags) ? post.tags : []) {
+    const s = String(raw || "").trim();
+    if (!s) continue;
+    const key = s.toLowerCase();
+    if (!m.has(key)) m.set(key, s); // key 用于比较，value 保留原文用于展示
+  }
+  return m;
+}
+
+function commonPathSegments(a, b) {
+  const x = String(a || "").split("/");
+  const y = String(b || "").split("/");
+  let n = 0;
+  while (n < x.length && n < y.length && x[n] === y[n]) n++;
+  return n;
+}
+
+function computeSimilarity(posts) {
+  const sets = posts.map(tagSet);
+  const matrix = {};
+  for (let i = 0; i < posts.length; i++) {
+    const a = posts[i], sa = sets[i];
+    const rows = [];
+    for (let j = 0; j < posts.length; j++) {
+      if (i === j) continue; // 不与自己算
+      const b = posts[j], sb = sets[j];
+      let inter = 0;
+      const shared = [];
+      for (const [k, label] of sa) {
+        if (sb.has(k)) { inter++; shared.push(label); }
+      }
+      const union = sa.size + sb.size - inter;
+      const distance = union > 0 ? 1 - inter / union : 1;
+      rows.push({
+        slug: b.slug,
+        distance: Math.round(distance * 10000) / 10000,
+        shared_tags: shared,
+        _inter: inter,
+        _path: commonPathSegments(a.slug, b.slug),
+        _date: b.date || "",
+      });
+    }
+    rows.sort((x, y) =>
+      x.distance - y.distance ||
+      y._inter - x._inter ||
+      y._path - x._path ||
+      (y._date || "").localeCompare(x._date || "") ||
+      x.slug.localeCompare(y.slug, "zh-Hans-CN")
+    );
+    matrix[a.slug] = rows.map((r) => ({
+      slug: r.slug, distance: r.distance, shared_tags: r.shared_tags,
+    }));
+  }
+  return matrix;
 }
 
 /* ---------- 生成目录树 ----------
@@ -259,6 +325,22 @@ function main() {
   const tree = buildTree(posts);
   copyToDist();
   const metas = extractMeta();
+
+  // 猜你想看：构建时算好全量距离（不含自己），前端只取前 2 个
+  const matrix = computeSimilarity(posts);
+  for (const p of posts) {
+    p.similar = (matrix[p.slug] || []).slice(0, 2).map((r) => r.slug);
+  }
+  writeFileSync(
+    join(DIST, "similarity.json"),
+    JSON.stringify({
+      v: 1,
+      method: "jaccard-tags",
+      note: "基于 md front matter 的 tags 计算每篇与其它各篇的距离（不含自己）；距离越小越相似",
+      posts: matrix,
+    }, null, 2) + "\n",
+    "utf8"
+  );
   writeFileSync(
     join(DIST, "posts.json"),
     JSON.stringify({ generated: new Date().toISOString(), count: posts.length, tree, posts }, null, 2),
@@ -269,7 +351,8 @@ function main() {
   // robots
   writeFileSync(join(DIST, "robots.txt"),
     `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`, "utf8");
-  console.log(`✅ 构建完成：${posts.length} 篇文章、${metas} 份 meta.json -> dist/`);
+  console.log(`✅ 构建完成：${posts.length} 篇文章、${metas} 份 meta.json、`
+    + `${Object.keys(matrix).length} 组文章距离 -> dist/`);
 }
 
 main();

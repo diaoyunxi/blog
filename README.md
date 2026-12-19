@@ -9,6 +9,7 @@ GitHub Issue 一创建，CI 里的 AI Agent 就按你的要求在 `blog/<中文�
 ├── ci/
 │   ├── main.py            # Agent 主程序（OpenAI 兼容 Chat Completions + function calling）
 │   ├── ci_stage.py        # CI 阶段日志上报（结构化行写入 Actions 输出日志）
+│   ├── sync_worker_secrets.py  # 部署后同步进度条轮询凭据到 Worker
 │   └── requirements.txt
 └── workflows/
     ├── issue-blog-agent.yml   # issues.opened → 生成 → .md 校验（失败重跑）→ 直推主分支 → 回帖
@@ -20,7 +21,8 @@ doc/
 ├── 15-GitHub-登录态.md    # OAuth 链路、cookie 口径、Worker Secrets 配置
 ├── 16-互动与投稿.md       # 点赞 / 评论 / 请求新文章的写入链路
 ├── 17-进度条与部署闭环.md # 右下角进度条、CI/部署轮询、完成后自动刷新
-└── 18-数据结构与性能.md   # 每用户一个 json、front matter → meta.json
+├── 18-数据结构与性能.md   # 每用户一个 json、front matter → meta.json
+└── 19-猜你想看.md         # 构建时按标签算文章距离，前端取前 2 个相似文章
 blog/                      # 博客根目录（可在 vars.BLOG_DIR 改），内容由 Agent 生成
 ├── <中文分类>/<中文主题>/cn.md   # 中文正文（含 YAML front matter）
 ├── <中文分类>/<中文主题>/en.md   # 英文正文（可选，有则前端语言切换可用）
@@ -38,7 +40,7 @@ assets/
 ├── js/app.js              # 路由、搜索、目录、渲染逻辑
 └── img/favicon.svg
 build.mjs                  # 构建脚本：扫描 blog/ → posts.json / rss.xml / sitemap.xml → dist/
-                           #   并把 front matter 抽成各文章 meta.json（优化③）
+                           #   + 抽 front matter 为 meta.json（优化③）+ 算标签距离 similarity.json
 package.json               # npm run build
 worker.js                  # Worker 动态入口：GitHub 登录态（/auth /oauth /api/me /logout）+ 资产兜底
 wrangler.toml              # Workers + Static Assets 配置（[assets] + run_worker_first 动态路径）
@@ -259,6 +261,14 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 
 详见 [doc/18-数据结构与性能.md](doc/18-数据结构与性能.md)。
 
+## 猜你想看
+
+文章页读完正文、在「上一篇 / 下一篇」的**下一行**显示「猜你想看：」，给出 2 篇最相似的文章。
+距离在**构建时**由 `build.mjs` 用 md front matter 的 `tags` 计算：Jaccard 距离
+`1 - |A∩B| / |A∪B|`，**只与其它文章算、明确跳过自己**，全量矩阵落在 `dist/similarity.json`；
+前端按需加载一次并取前 2 个，运行时不再做遍历计算。无共享标签时距离为 1，
+用分类路径重合度等做稳定次序兜底。详见 [doc/19-猜你想看.md](doc/19-猜你想看.md)。
+
 ## 安全提示（重要）
 
 - ⚠️ **登录态 key 是存在浏览器 cookie 里的 GitHub OAuth token**，这是原设计明确接受的取舍
@@ -311,7 +321,8 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
 ```
 浏览器
  ├── GET /                    → index.html（唯一 HTML 外壳）
- ├── GET /posts.json          → build.mjs 生成的文章索引
+ ├── GET /posts.json          → build.mjs 生成的文章索引（每篇含 similar 前 2 个 slug）
+ ├── GET /similarity.json     → build.mjs 生成的标签距离矩阵（构建时算好，不含自己）
  ├── GET /blog/<分类>/<主题>/cn.md → 原始 Markdown（运行时按需拉取）
  ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
  ├── GET /blog/<slug>/meta.json → 该文章的元数据（优化③，构建生成）
@@ -330,7 +341,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `_redirects` 的 `/post/* → /index.html 200` 做 SPA 回退；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
 
 ### 构建
 
@@ -339,9 +350,10 @@ npm run build     # = node build.mjs
 ```
 
 `build.mjs` 会：扫描 `blog/` 下的 `cn.md` / `en.md` → 解析 front matter → 生成
-`dist/posts.json`（文章索引，站点据此渲染列表与目录，含 `meta` 字段）、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
+`dist/posts.json`（文章索引，站点据此渲染列表与目录，含 `meta` 与 `similar` 字段）、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
 → 拷贝 `index.html` / `assets/` / `blog/`（含各文章 `interactions.json`）/ `interactions/`（用户归档）/ `_headers` / `_redirects` 到 `dist/`
-→ `extractMeta()` 把每篇文章的 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内的 md 覆写为纯正文（优化③）。
+→ `extractMeta()` 把每篇文章的 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内的 md 覆写为纯正文（优化③）
+→ `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 [doc/19-猜你想看.md](doc/19-猜你想看.md)）。
 
 > `dist/` 是 Workers 的静态资产目录，仓库保留一份快照并提交入库（未忽略）；
 > CI 每次部署前都会先跑 `node build.mjs` 重新生成，**新文章会自动进入索引**。

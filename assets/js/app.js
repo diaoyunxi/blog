@@ -79,6 +79,7 @@
         meEmpty: "还没有互动记录，去文章页点个赞或留个言吧。",
         meLike: "点赞",
         meComment: "评论",
+        guessNext: "猜你想看：",
       },
       en: {
         heroEyebrow: "ISSUE-DRIVEN AI BILINGUAL BLOG",
@@ -145,6 +146,7 @@
         meEmpty: "No activity yet. Like a post or leave a comment.",
         meLike: "Like",
         meComment: "Comment",
+        guessNext: "You might also like:",
       },
     },
   };
@@ -163,6 +165,9 @@
     category: "",
     tree: [],
     tocObserver: null,
+    // 构建时算好的标签距离（dist/similarity.json），按需只加载一次
+    similarity: null,
+    similarityPromise: null,
   };
 
   var app = document.getElementById("app");
@@ -622,6 +627,48 @@
     });
   }
 
+  /* ---------- 猜你想看：构建时算好的标签距离，取前 2 个 ---------- */
+  function loadSimilarity() {
+    if (state.similarity) return Promise.resolve(state.similarity);
+    if (!state.similarityPromise) {
+      state.similarityPromise = fetch("/similarity.json?t=" + Date.now())
+        .then(function (r) { if (!r.ok) throw new Error("404"); return r.json(); })
+        .then(function (d) { state.similarity = (d && d.posts) || {}; return state.similarity; })
+        .catch(function () { state.similarity = {}; return state.similarity; });
+    }
+    return state.similarityPromise;
+  }
+
+  function renderGuessNext(slug) {
+    var box = document.getElementById("guess-next");
+    if (!box) return;
+    loadSimilarity().then(function (matrix) {
+      var cur = document.getElementById("guess-next");
+      if (!cur) return; // 期间已切到别的页面
+      var rows = (matrix[slug] || []).slice(0, 2); // 前 2 个最相似（不含自己）
+      if (!rows.length) return;
+      var bySlug = {};
+      state.posts.forEach(function (p) { bySlug[p.slug] = p; });
+      var html = '<h3 class="guess-next__title">' + esc(t("guessNext")) + "</h3>";
+      html += '<div class="guess-next__list">';
+      rows.forEach(function (r) {
+        var p = bySlug[r.slug];
+        if (!p) return;
+        html += '<a class="guess-next__item" href="' + postUrl(r.slug) + '">';
+        html += '<span class="guess-next__name">' + esc(p.title) + "</span>";
+        if (r.shared_tags && r.shared_tags.length) {
+          html += '<span class="guess-next__tags">' +
+            r.shared_tags.map(function (x) { return '<span class="tag">' + esc(x) + "</span>"; }).join("") +
+            "</span>";
+        }
+        html += "</a>";
+      });
+      html += "</div>";
+      cur.innerHTML = html;
+      cur.hidden = false;
+    });
+  }
+
   /* ---------- 渲染：文章 ---------- */
   function renderPost(slug) {
     var sorted = state.posts.slice().sort(byDateDesc);
@@ -727,10 +774,13 @@
           }
           html += "</nav>";
         }
+        // 猜你想看：紧跟「上一篇 / 下一篇」的下一行，取构建时算好的前 2 个相似文章
+        html += '<section class="guess-next" id="guess-next" hidden></section>';
         html += "</div>";
         html += "</div>";
 
         app.innerHTML = html;
+        renderGuessNext(slug);
 
         var prose = document.getElementById("prose");
         prose.innerHTML = renderMarkdown(md);

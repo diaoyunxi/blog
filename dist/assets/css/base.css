@@ -710,6 +710,40 @@ a:hover { color: var(--accent-hover); }
   color: var(--text);
 }
 
+/* ---------- 猜你想看（构建时算好的标签距离，取前 2 个） ---------- */
+.guess-next { margin-top: var(--space-4); }
+.guess-next[hidden] { display: none; }
+.guess-next__title {
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  color: var(--text-2);
+  margin: 0 0 var(--space-3);
+}
+.guess-next__list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.guess-next__item {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  text-decoration: none;
+  transition: all var(--t-fast);
+}
+.guess-next__item:hover {
+  border-color: var(--accent); border-style: solid;
+  transform: translateY(-2px); box-shadow: var(--shadow-md);
+}
+.guess-next__name {
+  font-family: var(--font-serif); font-size: 0.92rem;
+  line-height: 1.4; color: var(--text);
+}
+.guess-next__tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.guess-next__tags .tag { font-size: 0.68rem; padding: 1px 7px; }
+
+@media (max-width: 640px) {
+  .guess-next__list { grid-template-columns: 1fr; }
+}
+
 /* ---------- 回到顶部 ---------- */
 .back-top {
   position: fixed;

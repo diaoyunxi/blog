@@ -1,0 +1,1405 @@
+{
+  "v": 1,
+  "method": "jaccard-tags",
+  "note": "基于 md front matter 的 tags 计算每篇与其它各篇的距离（不含自己）；距离越小越相似",
+  "posts": {
+    "人工智能/生成式模型/Transformer生图与文本生成对比": [
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 0.9091,
+        "shared_tags": [
+          "扩散模型"
+        ]
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "人工智能/生成式模型/文生图扩散原理/文本扩散生成": [
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 0.9091,
+        "shared_tags": [
+          "扩散模型"
+        ]
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "前端/浏览器机制/scrollRestoration与历史返回": [
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "后端/GUI框架/Rust常用UI框架与适用场景": [
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "人工智能/生成式模型/llama-server本地LLM服务": [
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "后端/Web安全/CORS跨域共享机制": [
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比": [
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "人工智能/智能体应用/OpenClaw开源助手": [
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "人工智能/智能体应用/page-agent的MCP Server配置与用法": [
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "人工智能/智能体应用/开源智能体": [
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "人工智能/生成式模型/文生图扩散原理": [
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "前端/博客装饰/看板娘组件": [
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "前端/网页增强/页内智能体": [
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "后端/异步运行时/Rust异步运行时Tokio": [
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "后端/框架/极简路由框架": [
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "系统工具/包管理器/进阶包工具原理": [
+      {
+        "slug": "系统工具/游戏谱面/自制谱规范",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ],
+    "系统工具/游戏谱面/自制谱规范": [
+      {
+        "slug": "系统工具/包管理器/进阶包工具原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/浏览器机制/scrollRestoration与历史返回",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/Web安全/CORS跨域共享机制",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/框架/极简路由框架",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "后端/异步运行时/Rust异步运行时Tokio",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/博客装饰/看板娘组件",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "前端/网页增强/页内智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/生成式模型/文生图扩散原理",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/开源智能体",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw开源助手",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
+        "distance": 1,
+        "shared_tags": []
+      },
+      {
+        "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
+        "distance": 1,
+        "shared_tags": []
+      }
+    ]
+  }
+}

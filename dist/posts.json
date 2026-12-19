@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-19T13:23:40.912Z",
+  "generated": "2026-12-19T13:52:04.729Z",
   "count": 17,
   "tree": [
     {
@@ -26,7 +26,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/18",
                 "cn": "/blog/后端/框架/极简路由框架/cn.md",
                 "en": null,
-                "meta": "/blog/后端/框架/极简路由框架/meta.json"
+                "meta": "/blog/后端/框架/极简路由框架/meta.json",
+                "similar": [
+                  "后端/GUI框架/Rust常用UI框架与适用场景",
+                  "后端/Web安全/CORS跨域共享机制"
+                ]
               },
               "children": [],
               "count": 1
@@ -53,7 +57,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/23",
                 "cn": "/blog/后端/异步运行时/Rust异步运行时Tokio/cn.md",
                 "en": null,
-                "meta": "/blog/后端/异步运行时/Rust异步运行时Tokio/meta.json"
+                "meta": "/blog/后端/异步运行时/Rust异步运行时Tokio/meta.json",
+                "similar": [
+                  "后端/GUI框架/Rust常用UI框架与适用场景",
+                  "后端/Web安全/CORS跨域共享机制"
+                ]
               },
               "children": [],
               "count": 1
@@ -87,7 +95,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/28",
                 "cn": "/blog/后端/GUI框架/Rust常用UI框架与适用场景/cn.md",
                 "en": null,
-                "meta": "/blog/后端/GUI框架/Rust常用UI框架与适用场景/meta.json"
+                "meta": "/blog/后端/GUI框架/Rust常用UI框架与适用场景/meta.json",
+                "similar": [
+                  "后端/Web安全/CORS跨域共享机制",
+                  "后端/框架/极简路由框架"
+                ]
               },
               "children": [],
               "count": 1
@@ -120,7 +132,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/26",
                 "cn": "/blog/后端/Web安全/CORS跨域共享机制/cn.md",
                 "en": null,
-                "meta": "/blog/后端/Web安全/CORS跨域共享机制/meta.json"
+                "meta": "/blog/后端/Web安全/CORS跨域共享机制/meta.json",
+                "similar": [
+                  "后端/GUI框架/Rust常用UI框架与适用场景",
+                  "后端/框架/极简路由框架"
+                ]
               },
               "children": [],
               "count": 1
@@ -155,7 +171,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/15",
                 "cn": "/blog/前端/博客装饰/看板娘组件/cn.md",
                 "en": null,
-                "meta": "/blog/前端/博客装饰/看板娘组件/meta.json"
+                "meta": "/blog/前端/博客装饰/看板娘组件/meta.json",
+                "similar": [
+                  "前端/浏览器机制/scrollRestoration与历史返回",
+                  "前端/网页增强/页内智能体"
+                ]
               },
               "children": [],
               "count": 1
@@ -188,7 +208,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/32",
                 "cn": "/blog/前端/浏览器机制/scrollRestoration与历史返回/cn.md",
                 "en": null,
-                "meta": "/blog/前端/浏览器机制/scrollRestoration与历史返回/meta.json"
+                "meta": "/blog/前端/浏览器机制/scrollRestoration与历史返回/meta.json",
+                "similar": [
+                  "前端/博客装饰/看板娘组件",
+                  "前端/网页增强/页内智能体"
+                ]
               },
               "children": [],
               "count": 1
@@ -215,7 +239,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/16",
                 "cn": "/blog/前端/网页增强/页内智能体/cn.md",
                 "en": null,
-                "meta": "/blog/前端/网页增强/页内智能体/meta.json"
+                "meta": "/blog/前端/网页增强/页内智能体/meta.json",
+                "similar": [
+                  "前端/浏览器机制/scrollRestoration与历史返回",
+                  "前端/博客装饰/看板娘组件"
+                ]
               },
               "children": [],
               "count": 1
@@ -256,7 +284,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/27",
                 "cn": "/blog/人工智能/生成式模型/llama-server本地LLM服务/cn.md",
                 "en": null,
-                "meta": "/blog/人工智能/生成式模型/llama-server本地LLM服务/meta.json"
+                "meta": "/blog/人工智能/生成式模型/llama-server本地LLM服务/meta.json",
+                "similar": [
+                  "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+                  "人工智能/生成式模型/Transformer生图与文本生成对比"
+                ]
               },
               "children": [],
               "count": 1
@@ -282,7 +314,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/30",
                 "cn": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/cn.md",
                 "en": null,
-                "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json"
+                "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json",
+                "similar": [
+                  "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+                  "人工智能/生成式模型/llama-server本地LLM服务"
+                ]
               },
               "children": [],
               "count": 1
@@ -301,7 +337,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
                 "cn": "/blog/人工智能/生成式模型/文生图扩散原理/cn.md",
                 "en": "/blog/人工智能/生成式模型/文生图扩散原理/en.md",
-                "meta": "/blog/人工智能/生成式模型/文生图扩散原理/meta.json"
+                "meta": "/blog/人工智能/生成式模型/文生图扩散原理/meta.json",
+                "similar": [
+                  "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+                  "人工智能/生成式模型/Transformer生图与文本生成对比"
+                ]
               },
               "children": [
                 {
@@ -325,7 +365,11 @@
                     "source_issue": "https://github.com/diaoyunxi/blog/issues/31",
                     "cn": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/cn.md",
                     "en": null,
-                    "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json"
+                    "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json",
+                    "similar": [
+                      "人工智能/生成式模型/Transformer生图与文本生成对比",
+                      "人工智能/生成式模型/文生图扩散原理"
+                    ]
                   },
                   "children": [],
                   "count": 1
@@ -355,7 +399,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/20",
                 "cn": "/blog/人工智能/智能体应用/开源智能体/cn.md",
                 "en": null,
-                "meta": "/blog/人工智能/智能体应用/开源智能体/meta.json"
+                "meta": "/blog/人工智能/智能体应用/开源智能体/meta.json",
+                "similar": [
+                  "人工智能/智能体应用/OpenClaw开源助手",
+                  "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比"
+                ]
               },
               "children": [],
               "count": 1
@@ -374,7 +422,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/21",
                 "cn": "/blog/人工智能/智能体应用/OpenClaw开源助手/cn.md",
                 "en": null,
-                "meta": "/blog/人工智能/智能体应用/OpenClaw开源助手/meta.json"
+                "meta": "/blog/人工智能/智能体应用/OpenClaw开源助手/meta.json",
+                "similar": [
+                  "人工智能/智能体应用/开源智能体",
+                  "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比"
+                ]
               },
               "children": [],
               "count": 1
@@ -393,7 +445,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/22",
                 "cn": "/blog/人工智能/智能体应用/OpenClaw与DeepSeek Harness对比/cn.md",
                 "en": null,
-                "meta": "/blog/人工智能/智能体应用/OpenClaw与DeepSeek Harness对比/meta.json"
+                "meta": "/blog/人工智能/智能体应用/OpenClaw与DeepSeek Harness对比/meta.json",
+                "similar": [
+                  "人工智能/智能体应用/开源智能体",
+                  "人工智能/智能体应用/OpenClaw开源助手"
+                ]
               },
               "children": [],
               "count": 1
@@ -412,7 +468,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/25",
                 "cn": "/blog/人工智能/智能体应用/page-agent的MCP Server配置与用法/cn.md",
                 "en": null,
-                "meta": "/blog/人工智能/智能体应用/page-agent的MCP Server配置与用法/meta.json"
+                "meta": "/blog/人工智能/智能体应用/page-agent的MCP Server配置与用法/meta.json",
+                "similar": [
+                  "人工智能/智能体应用/开源智能体",
+                  "人工智能/智能体应用/OpenClaw开源助手"
+                ]
               },
               "children": [],
               "count": 1
@@ -447,7 +507,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/17",
                 "cn": "/blog/系统工具/包管理器/进阶包工具原理/cn.md",
                 "en": null,
-                "meta": "/blog/系统工具/包管理器/进阶包工具原理/meta.json"
+                "meta": "/blog/系统工具/包管理器/进阶包工具原理/meta.json",
+                "similar": [
+                  "系统工具/游戏谱面/自制谱规范",
+                  "前端/浏览器机制/scrollRestoration与历史返回"
+                ]
               },
               "children": [],
               "count": 1
@@ -474,7 +538,11 @@
                 "source_issue": "https://github.com/diaoyunxi/blog/issues/19",
                 "cn": "/blog/系统工具/游戏谱面/自制谱规范/cn.md",
                 "en": null,
-                "meta": "/blog/系统工具/游戏谱面/自制谱规范/meta.json"
+                "meta": "/blog/系统工具/游戏谱面/自制谱规范/meta.json",
+                "similar": [
+                  "系统工具/包管理器/进阶包工具原理",
+                  "前端/浏览器机制/scrollRestoration与历史返回"
+                ]
               },
               "children": [],
               "count": 1
@@ -505,7 +573,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/30",
       "cn": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/cn.md",
       "en": null,
-      "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json"
+      "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json",
+      "similar": [
+        "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "人工智能/生成式模型/llama-server本地LLM服务"
+      ]
     },
     {
       "slug": "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
@@ -525,7 +597,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/31",
       "cn": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/cn.md",
       "en": null,
-      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json"
+      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json",
+      "similar": [
+        "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "人工智能/生成式模型/文生图扩散原理"
+      ]
     },
     {
       "slug": "前端/浏览器机制/scrollRestoration与历史返回",
@@ -544,7 +620,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/32",
       "cn": "/blog/前端/浏览器机制/scrollRestoration与历史返回/cn.md",
       "en": null,
-      "meta": "/blog/前端/浏览器机制/scrollRestoration与历史返回/meta.json"
+      "meta": "/blog/前端/浏览器机制/scrollRestoration与历史返回/meta.json",
+      "similar": [
+        "前端/博客装饰/看板娘组件",
+        "前端/网页增强/页内智能体"
+      ]
     },
     {
       "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
@@ -564,7 +644,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/28",
       "cn": "/blog/后端/GUI框架/Rust常用UI框架与适用场景/cn.md",
       "en": null,
-      "meta": "/blog/后端/GUI框架/Rust常用UI框架与适用场景/meta.json"
+      "meta": "/blog/后端/GUI框架/Rust常用UI框架与适用场景/meta.json",
+      "similar": [
+        "后端/Web安全/CORS跨域共享机制",
+        "后端/框架/极简路由框架"
+      ]
     },
     {
       "slug": "人工智能/生成式模型/llama-server本地LLM服务",
@@ -583,7 +667,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/27",
       "cn": "/blog/人工智能/生成式模型/llama-server本地LLM服务/cn.md",
       "en": null,
-      "meta": "/blog/人工智能/生成式模型/llama-server本地LLM服务/meta.json"
+      "meta": "/blog/人工智能/生成式模型/llama-server本地LLM服务/meta.json",
+      "similar": [
+        "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "人工智能/生成式模型/Transformer生图与文本生成对比"
+      ]
     },
     {
       "slug": "后端/Web安全/CORS跨域共享机制",
@@ -602,7 +690,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/26",
       "cn": "/blog/后端/Web安全/CORS跨域共享机制/cn.md",
       "en": null,
-      "meta": "/blog/后端/Web安全/CORS跨域共享机制/meta.json"
+      "meta": "/blog/后端/Web安全/CORS跨域共享机制/meta.json",
+      "similar": [
+        "后端/GUI框架/Rust常用UI框架与适用场景",
+        "后端/框架/极简路由框架"
+      ]
     },
     {
       "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
@@ -615,7 +707,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/22",
       "cn": "/blog/人工智能/智能体应用/OpenClaw与DeepSeek Harness对比/cn.md",
       "en": null,
-      "meta": "/blog/人工智能/智能体应用/OpenClaw与DeepSeek Harness对比/meta.json"
+      "meta": "/blog/人工智能/智能体应用/OpenClaw与DeepSeek Harness对比/meta.json",
+      "similar": [
+        "人工智能/智能体应用/开源智能体",
+        "人工智能/智能体应用/OpenClaw开源助手"
+      ]
     },
     {
       "slug": "人工智能/智能体应用/OpenClaw开源助手",
@@ -628,7 +724,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/21",
       "cn": "/blog/人工智能/智能体应用/OpenClaw开源助手/cn.md",
       "en": null,
-      "meta": "/blog/人工智能/智能体应用/OpenClaw开源助手/meta.json"
+      "meta": "/blog/人工智能/智能体应用/OpenClaw开源助手/meta.json",
+      "similar": [
+        "人工智能/智能体应用/开源智能体",
+        "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比"
+      ]
     },
     {
       "slug": "人工智能/智能体应用/page-agent的MCP Server配置与用法",
@@ -641,7 +741,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/25",
       "cn": "/blog/人工智能/智能体应用/page-agent的MCP Server配置与用法/cn.md",
       "en": null,
-      "meta": "/blog/人工智能/智能体应用/page-agent的MCP Server配置与用法/meta.json"
+      "meta": "/blog/人工智能/智能体应用/page-agent的MCP Server配置与用法/meta.json",
+      "similar": [
+        "人工智能/智能体应用/开源智能体",
+        "人工智能/智能体应用/OpenClaw开源助手"
+      ]
     },
     {
       "slug": "人工智能/智能体应用/开源智能体",
@@ -654,7 +758,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/20",
       "cn": "/blog/人工智能/智能体应用/开源智能体/cn.md",
       "en": null,
-      "meta": "/blog/人工智能/智能体应用/开源智能体/meta.json"
+      "meta": "/blog/人工智能/智能体应用/开源智能体/meta.json",
+      "similar": [
+        "人工智能/智能体应用/OpenClaw开源助手",
+        "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比"
+      ]
     },
     {
       "slug": "人工智能/生成式模型/文生图扩散原理",
@@ -667,7 +775,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
       "cn": "/blog/人工智能/生成式模型/文生图扩散原理/cn.md",
       "en": "/blog/人工智能/生成式模型/文生图扩散原理/en.md",
-      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/meta.json"
+      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/meta.json",
+      "similar": [
+        "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+        "人工智能/生成式模型/Transformer生图与文本生成对比"
+      ]
     },
     {
       "slug": "前端/博客装饰/看板娘组件",
@@ -680,7 +792,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/15",
       "cn": "/blog/前端/博客装饰/看板娘组件/cn.md",
       "en": null,
-      "meta": "/blog/前端/博客装饰/看板娘组件/meta.json"
+      "meta": "/blog/前端/博客装饰/看板娘组件/meta.json",
+      "similar": [
+        "前端/浏览器机制/scrollRestoration与历史返回",
+        "前端/网页增强/页内智能体"
+      ]
     },
     {
       "slug": "前端/网页增强/页内智能体",
@@ -693,7 +809,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/16",
       "cn": "/blog/前端/网页增强/页内智能体/cn.md",
       "en": null,
-      "meta": "/blog/前端/网页增强/页内智能体/meta.json"
+      "meta": "/blog/前端/网页增强/页内智能体/meta.json",
+      "similar": [
+        "前端/浏览器机制/scrollRestoration与历史返回",
+        "前端/博客装饰/看板娘组件"
+      ]
     },
     {
       "slug": "后端/异步运行时/Rust异步运行时Tokio",
@@ -706,7 +826,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/23",
       "cn": "/blog/后端/异步运行时/Rust异步运行时Tokio/cn.md",
       "en": null,
-      "meta": "/blog/后端/异步运行时/Rust异步运行时Tokio/meta.json"
+      "meta": "/blog/后端/异步运行时/Rust异步运行时Tokio/meta.json",
+      "similar": [
+        "后端/GUI框架/Rust常用UI框架与适用场景",
+        "后端/Web安全/CORS跨域共享机制"
+      ]
     },
     {
       "slug": "后端/框架/极简路由框架",
@@ -719,7 +843,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/18",
       "cn": "/blog/后端/框架/极简路由框架/cn.md",
       "en": null,
-      "meta": "/blog/后端/框架/极简路由框架/meta.json"
+      "meta": "/blog/后端/框架/极简路由框架/meta.json",
+      "similar": [
+        "后端/GUI框架/Rust常用UI框架与适用场景",
+        "后端/Web安全/CORS跨域共享机制"
+      ]
     },
     {
       "slug": "系统工具/包管理器/进阶包工具原理",
@@ -732,7 +860,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/17",
       "cn": "/blog/系统工具/包管理器/进阶包工具原理/cn.md",
       "en": null,
-      "meta": "/blog/系统工具/包管理器/进阶包工具原理/meta.json"
+      "meta": "/blog/系统工具/包管理器/进阶包工具原理/meta.json",
+      "similar": [
+        "系统工具/游戏谱面/自制谱规范",
+        "前端/浏览器机制/scrollRestoration与历史返回"
+      ]
     },
     {
       "slug": "系统工具/游戏谱面/自制谱规范",
@@ -745,7 +877,11 @@
       "source_issue": "https://github.com/diaoyunxi/blog/issues/19",
       "cn": "/blog/系统工具/游戏谱面/自制谱规范/cn.md",
       "en": null,
-      "meta": "/blog/系统工具/游戏谱面/自制谱规范/meta.json"
+      "meta": "/blog/系统工具/游戏谱面/自制谱规范/meta.json",
+      "similar": [
+        "系统工具/包管理器/进阶包工具原理",
+        "前端/浏览器机制/scrollRestoration与历史返回"
+      ]
     }
   ]
 }
