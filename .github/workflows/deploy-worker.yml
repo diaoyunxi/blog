@@ -52,6 +52,14 @@ jobs:
       - name: 安装依赖并构建站点
         id: build
         if: steps.guard.outputs.enabled == 'true'
+        # 显式传部署上下文：npm run 的子进程不一定继承 runner 的 GITHUB_* 默认变量，
+        # build.mjs 据此写 deploy.json 并把哈希注入页脚（CI 随后验证线上产物）。
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_REPOSITORY: ${{ github.repository }}
+          DEPLOY_RUN_ID: ${{ github.run_id }}
+          DEPLOY_RUN_NUMBER: ${{ github.run_number }}
+          DEPLOY_WORKFLOW: ${{ github.workflow }}
         run: |
           python .github/ci/ci_stage.py build start "npm install + npm run build"
           npm install --no-audit --no-fund

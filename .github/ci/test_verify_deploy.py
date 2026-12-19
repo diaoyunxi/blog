@@ -45,6 +45,17 @@ def main():
         assert d['workflow'] == 'Deploy to Cloudflare Workers'
         print('PASS build.mjs 生成 deploy.json（sha / short / run 元信息）')
 
+        # workflow 显式传 DEPLOY_*，且优先于冲突的 GITHUB_* 默认值
+        env2 = dict(os.environ, DEPLOY_SHA=SHA, DEPLOY_REPOSITORY='diaoyunxi/blog',
+                    DEPLOY_RUN_ID='991', DEPLOY_RUN_NUMBER='77',
+                    DEPLOY_WORKFLOW='Deploy to Cloudflare Workers',
+                    GITHUB_SHA='0' * 40, GITHUB_RUN_ID='wrong', GITHUB_REPOSITORY='wrong/repo')
+        r = run(['node', 'build.mjs'], cwd=work, env=env2)
+        assert r.returncode == 0, r.stderr
+        d = json.loads((work / 'dist/deploy.json').read_text(encoding='utf-8'))
+        assert d['sha'] == SHA and d['run_id'] == '991' and d['repository'] == 'diaoyunxi/blog'
+        print('PASS DEPLOY_* 显式上下文优先于 GITHUB_*')
+
         html = (work / 'dist/index.html').read_text(encoding='utf-8')
         assert 'site-footer__deploy' in html
         assert f'>{SHORT}</span>' in html, '页脚应写入短哈希'

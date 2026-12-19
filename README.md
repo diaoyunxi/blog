@@ -297,12 +297,12 @@ CSP 的 `connect-src` 已放行 `https://edge.microsoft.com`。详见 [doc/20-�
 
 ## 部署版本与 CI 验证
 
-`build.mjs` 在 CI 构建时用 `GITHUB_SHA` 生成 `dist/deploy.json`（`sha` / `short` / `deployed_at` /
+`build.mjs` 在 CI 构建时用 workflow 显式传入的 `DEPLOY_SHA`（= `github.sha`）生成 `dist/deploy.json`（`sha` / `short` / `deployed_at` /
 `run_id` / `run_number` / `workflow`），并把**页面最底部**的页脚行写成
 `部署提交 <短哈希> · <部署时间 UTC>`；鼠标悬停可见完整 sha。本地预览与 `dist/` 快照保持 `dev` 占位。
 
 部署成功后 `deploy-worker.yml` 的「CI 验证部署」步骤借 CI runner 的浏览器 UA 拉取线上文件，
-由 `.github/ci/verify_deploy.py` 校验：`/deploy.json` 的 `sha` 必须等于本次 `GITHUB_SHA`、
+由 `.github/ci/verify_deploy.py` 校验：`/deploy.json` 的 `sha` 必须等于本次 `github.sha`、
 页脚必须含对应短哈希、`/api/auth-config` 的 `pat_enabled` 为真、`/api/login` 空 token 返回 400。
 首页与 deploy.json 在 `_headers` 里设 `no-cache` / `no-store`，请求另带 `?t=<run_id>` 绕开边缘缓存；
 `wrangler deploy` 返回成功到静态资产全球分发生效有短暂最终一致延迟，故整套校验最多重试 12 次 × 5 秒。
@@ -418,7 +418,7 @@ npm run build     # = node build.mjs
 → 拷贝 `index.html` / `assets/` / `blog/`（含各文章 `interactions.json`）/ `interactions/`（用户归档）/ `_headers` / `_redirects` 到 `dist/`
 → `extractMeta()` 把每篇文章的 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内的 md 覆写为纯正文（优化③）
 → `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 [doc/19-猜你想看.md](doc/19-猜你想看.md)）
-→ `deployInfo()` 读 `GITHUB_SHA`（本地回退 `git rev-parse HEAD`）写 `dist/deploy.json`，并把页脚占位的
+→ `deployInfo()` 优先读 `DEPLOY_*`（workflow 显式传的 `github.sha` / `github.run_id` 等，回退 `GITHUB_*` 与本地 `git rev-parse HEAD`）写 `dist/deploy.json`，并把页脚占位的
 `部署提交 dev` 注入为本次提交的 7 位短哈希（完整 sha 放 `title`），本地 `dist/` 快照保留占位。
 
 > `dist/` 是 Workers 的静态资产目录，仓库保留一份快照并提交入库（未忽略）；

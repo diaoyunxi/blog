@@ -322,8 +322,10 @@ function copyDir(src, dest) {
 
 /* ---------- 部署版本：CI 构建时写入 commit hash，供页面底部展示与 CI 验证 ---------- */
 function deployInfo() {
-  // CI 里 GITHUB_SHA 就是本次部署对应的提交；本地构建回退到 git HEAD
-  let sha = (process.env.GITHUB_SHA || process.env.DEPLOY_SHA || "").trim();
+  // 优先用 workflow 显式传入的 DEPLOY_*（github.sha / github.run_id 等上下文），
+  // 再回退 GITHUB_* 默认变量；都没有时本地构建回退到 git HEAD。
+  const pick = (...names) => names.map((n) => (process.env[n] || "").trim()).find(Boolean) || "";
+  let sha = pick("DEPLOY_SHA", "GITHUB_SHA");
   if (!sha) {
     try { sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); }
     catch (_) { /* 不在 git 仓库内时保持占位 */ }
@@ -333,10 +335,10 @@ function deployInfo() {
     sha,
     short: sha === "dev" ? "dev" : sha.slice(0, 7),
     deployed_at: new Date().toISOString(),
-    repository: process.env.GITHUB_REPOSITORY || "diaoyunxi/blog",
-    run_id: process.env.GITHUB_RUN_ID || "",
-    run_number: process.env.GITHUB_RUN_NUMBER || "",
-    workflow: process.env.GITHUB_WORKFLOW || "",
+    repository: pick("DEPLOY_REPOSITORY", "GITHUB_REPOSITORY") || "diaoyunxi/blog",
+    run_id: pick("DEPLOY_RUN_ID", "GITHUB_RUN_ID"),
+    run_number: pick("DEPLOY_RUN_NUMBER", "GITHUB_RUN_NUMBER"),
+    workflow: pick("DEPLOY_WORKFLOW", "GITHUB_WORKFLOW"),
     note: "由 deploy-worker.yml 构建写入；CI 站点自检据此确认线上产物与本次提交一致",
   };
 }
