@@ -61,16 +61,24 @@ def main():
         assert f'>{SHORT}</span>' in html, '页脚应写入短哈希'
         assert f'title="{SHA}"' in html, '页脚应带完整 sha 的 title'
         assert 'UTC</span>' in html, '页脚应写入部署时间'
+        # 本站 CSS/JS 引用必须带本次部署版本号，避免 immutable 缓存钉死旧 app.js
+        assert f'/assets/js/app.js?v={SHORT}' in html
+        assert f'/assets/js/translate.js?v={SHORT}' in html
+        assert f'/assets/css/base.css?v={SHORT}' in html
+        assert '"/assets/js/app.js"' not in html, '不能残留无版本号的 app.js 引用'
+        assert f'/assets/css/base.css?v={SHORT}' in (work / 'dist/404.html').read_text(encoding='utf-8')
         # 快照源 index.html 不应被改写（占位还在）
         assert '>dev</span>' in (ROOT / 'index.html').read_text(encoding='utf-8')
-        print('PASS build.mjs 注入页脚哈希与时间（源码保持占位）')
+        print('PASS build.mjs 注入页脚哈希、时间与静态资源版本号（源码保持占位）')
 
         auth = work / 'auth-config.json'
         auth.write_text(json.dumps({'oauth_configured': False, 'pat_enabled': True}), encoding='utf-8')
+        app_js = str(work / 'dist/assets/js/app.js')
         base = [sys.executable, str(VERIFY), '--sha', SHA,
                 '--deploy-json', str(work / 'dist/deploy.json'),
                 '--index-html', str(work / 'dist/index.html'),
-                '--auth-config', str(auth)]
+                '--auth-config', str(auth),
+                '--app-js', app_js]
         r = run(base)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'CI 验证部署' in r.stdout
@@ -95,6 +103,25 @@ def main():
         r = run(base)
         assert r.returncode == 1 and 'PAT 登录' in r.stdout
         print('PASS 登录端点未部署 → 验证失败')
+
+        # 旧版前端被缓存：index.html 引用无版本号的 app.js
+        auth.write_text(json.dumps({'oauth_configured': False, 'pat_enabled': True}), encoding='utf-8')
+        stale_html = work / 'stale.html'
+        stale_html.write_text(html.replace(f'?v={SHORT}', ''), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(work / 'dist/index.html'))] = str(stale_html)
+        r = run(cmd)
+        assert r.returncode == 1 and '未引用带' in r.stdout
+        print('PASS 静态资源未版本化 → 验证失败（防旧 app.js 缓存）')
+
+        # 线上 app.js 是旧版（没有 PAT 登录逻辑）
+        stale_js = work / 'stale-app.js'
+        stale_js.write_text('var old = true;', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(stale_js)
+        r = run(cmd)
+        assert r.returncode == 1 and '缺少 PAT 登录逻辑' in r.stdout
+        print('PASS 线上 app.js 缺 PAT 逻辑 → 验证失败')
 
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
         auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')

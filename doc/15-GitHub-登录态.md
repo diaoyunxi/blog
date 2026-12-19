@@ -25,6 +25,11 @@
    → OAuth 为 302 回 /；PAT 为 200 JSON，前端刷新页面进入登录态
 ```
 
+**未配置 OAuth App 时**：弹窗里 OAuth 选项灰显，PAT 选项是唯一可用方式，
+`handlePatLogin` 不读 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`，链路完全独立。
+旧缓存的 `app.js` 若还把「登入」直接跳 `/auth`，`/auth` 会返回 503 引导页指向 PAT 登录，
+并提示强制刷新加载最新前端；本站 CSS/JS 引用构建时带 `?v=<短哈希>`，正常访问不会撞上这个旧缓存。
+
 前端 `initAuth()` 调 `/api/me` 判断是否登录并展示邮箱与「退出」；`/logout` 清 cookie。
 登出链接带 `data-no-spa`，前端的站内链接拦截器会放行顶层跳转；OAuth 选项由 JS 设置
 `window.location.href = "/auth"` 顶层跳转。

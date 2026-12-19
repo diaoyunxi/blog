@@ -15,7 +15,7 @@ def load_json(path):
         return json.load(f)
 
 
-def verify(sha, deploy_json, index_html, auth_config):
+def verify(sha, deploy_json, index_html, auth_config, app_js):
     short = sha[:7]
     d = load_json(deploy_json)
     assert d.get("sha") == sha, f"线上 deploy.json sha={d.get('sha')}，期望 {sha}"
@@ -27,6 +27,14 @@ def verify(sha, deploy_json, index_html, auth_config):
     html = pathlib.Path(index_html).read_text(encoding="utf-8")
     assert "site-footer__deploy" in html, "页面缺少部署提交行"
     assert ">" + short + "</span>" in html, f"页面底部未写入部署提交哈希 {short}"
+
+    # 前端资源必须带本次部署的版本号，且线上 app.js 确实包含 PAT 登录逻辑。
+    # 否则 /assets/* 的 immutable 缓存会让老用户停留在旧版前端：
+    # 点「登入」直接跳 /auth → 503，看不到 PAT 选项（没配 OAuth 时无法用 PAT）。
+    assert f'/assets/js/app.js?v={short}' in html, f"index.html 未引用带 v={short} 的 app.js"
+    assert f'/assets/js/translate.js?v={short}' in html, f"index.html 未引用带 v={short} 的 translate.js"
+    js = pathlib.Path(app_js).read_text(encoding="utf-8")
+    assert '"/api/login"' in js and "login-pat" in js, "线上 app.js 缺少 PAT 登录逻辑"
 
     a = load_json(auth_config)
     assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"
@@ -44,9 +52,10 @@ def main():
     p.add_argument("--deploy-json", required=True)
     p.add_argument("--index-html", required=True)
     p.add_argument("--auth-config", required=True)
+    p.add_argument("--app-js", required=True)
     a = p.parse_args()
     try:
-        return verify(a.sha, a.deploy_json, a.index_html, a.auth_config)
+        return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js)
     except (AssertionError, OSError, ValueError, KeyError) as e:
         # 由 workflow 在重试耗尽后统一发 ::error::，避免传播延迟期间的多次误报
         print(f"CI 验证部署未通过：{e}")

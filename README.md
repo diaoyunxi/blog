@@ -304,7 +304,13 @@ CSP 的 `connect-src` 已放行 `https://edge.microsoft.com`。详见 [doc/20-�
 
 部署成功后 `deploy-worker.yml` 的「CI 验证部署」步骤借 CI runner 的浏览器 UA 拉取线上文件，
 由 `.github/ci/verify_deploy.py` 校验：`/deploy.json` 的 `sha` 必须等于本次 `github.sha`、
-页脚必须含对应短哈希、`/api/auth-config` 的 `pat_enabled` 为真、`/api/login` 空 token 返回 400。
+页脚必须含对应短哈希、index.html 引用的 CSS/JS 带 `?v=<短哈希>` 且线上 `app.js` 确实含 PAT 登录逻辑、
+`/api/auth-config` 的 `pat_enabled` 为真、`/api/login` 空 token 返回 400。
+**静态资源版本化**：`/assets/*` 响应头是 `immutable`，若 `app.js` 的 URL 每次部署都不变，
+老用户浏览器会一直用缓存里的旧前端（例如还停留在只有 OAuth 登录、点登入直接跳 `/auth` 吃 503 的版本），
+表现为「没配 OAuth 就没法用 PAT」。构建给 `index.html` / `404.html` 里的本站 CSS/JS 引用加 `?v=<短哈希>`，
+并把 `/assets/js/*`、`/assets/css/*` 改为 `max-age=0, must-revalidate`（`_headers` 与 `worker.js` 的
+`cacheFor` 两处一致），双保险让新前端一定生效；未配 OAuth 时 `/auth` 也改为返回引导页指向 PAT 登录。
 首页与 deploy.json 在 `_headers` 里设 `no-cache` / `no-store`，请求另带 `?t=<run_id>` 绕开边缘缓存；
 `wrangler deploy` 返回成功到静态资产全球分发生效有短暂最终一致延迟，故整套校验最多重试 12 次 × 5 秒。
 只有全部通过才发 `::notice::…已上线`；重试耗尽仍不符才 `::error::` 让 CI 失败，
@@ -420,7 +426,9 @@ npm run build     # = node build.mjs
 → `extractMeta()` 把每篇文章的 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内的 md 覆写为纯正文（优化③）
 → `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 [doc/19-猜你想看.md](doc/19-猜你想看.md)）
 → `deployInfo()` 优先读 `DEPLOY_*`（workflow 显式传的 `github.sha` / `github.run_id` 等，回退 `GITHUB_*` 与本地 `git rev-parse HEAD`）写 `dist/deploy.json`，并把页脚占位的
-`部署提交 dev` 注入为本次提交的 7 位短哈希（完整 sha 放 `title`），本地 `dist/` 快照保留占位。
+`部署提交 dev` 注入为本次提交的 7 位短哈希（完整 sha 放 `title`），
+`versionAssets()` 给 `index.html` / `404.html` 的本站 CSS/JS 引用加 `?v=<短哈希>` 破掉 immutable 缓存；
+本地 `dist/` 快照保留占位。
 
 > `dist/` 是 Workers 的静态资产目录，仓库保留一份快照并提交入库（未忽略）；
 > CI 每次部署前都会先跑 `node build.mjs` 重新生成，**新文章会自动进入索引**。

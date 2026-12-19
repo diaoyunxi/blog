@@ -132,9 +132,16 @@ function applySessionCookies(headers, token, email, login) {
 function handleAuth(request, env) {
   const cfg = oauthConfig(env);
   if (!oauthConfigured(env)) {
-    return dynText("GitHub OAuth 未配置：请在 Worker Secrets 中设置 GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET，或改用 PAT 登入", 503, {
-      "Content-Type": "text/plain; charset=utf-8",
-    });
+    // 旧缓存的 app.js 可能仍会把「登入」直接跳到 /auth；给个可操作的引导页，
+    // 而不是冷冰冰的 503 文本，让没配 OAuth 的用户也能走 PAT 登录。
+    return dynText(`<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>登录方式</title>
+<body style="font:16px/1.7 system-ui,sans-serif;max-width:34rem;margin:12vh auto;padding:0 1.2rem;color:#333">
+<h1>GitHub OAuth 暂未配置</h1>
+<p>本站尚未配置 OAuth App，请使用 <strong>Personal Access Token</strong> 登录。</p>
+<p><a href="/">返回站点</a> → 点右上角「使用 GitHub 登入」→ 选择「使用 Personal Access Token」。</p>
+<p style="color:#888;font-size:.85rem">若弹窗里没有 PAT 选项，请强制刷新一次页面（Ctrl/Cmd + Shift + R）以加载最新前端。</p>
+</body></html>`, 503, { "Content-Type": "text/html; charset=utf-8" });
   }
   const url = new URL(request.url);
   const state = randomState();
@@ -824,6 +831,11 @@ async function handleProgress(request, env) {
 function cacheFor(pathname) {
   if (pathname === "/deploy.json") return "no-store"; // CI 验证部署必须读到最新产物
   if (pathname === "/" || pathname === "/index.html") return "no-cache";
+  // 前端代码每次部署都可能变：URL 已带 ?v=<短哈希>，但仍要求可重新验证，
+  // 避免老用户被 immutable 缓存钉死在旧版 app.js（会出现「没配 OAuth 就看不到 PAT 登录」）。
+  if (pathname.startsWith("/assets/js/") || pathname.startsWith("/assets/css/")) {
+    return "public, max-age=0, must-revalidate";
+  }
   if (pathname.startsWith("/assets/")) return "public, max-age=31536000, immutable";
   if (pathname.startsWith("/blog/")) return "public, max-age=3600";
   return null;

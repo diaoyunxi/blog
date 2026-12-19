@@ -64,7 +64,11 @@ npm run build     # = node build.mjs
 → 拷贝 `index.html` / `assets/` / `blog/`（含各文章 `interactions.json`）/ `interactions/`（用户归档）/ `_headers` / `_redirects` 到 `dist/`
 → `extractMeta()` 把每篇 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内 md 覆写为纯正文（优化③，见 18-数据结构与性能.md）
 → `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 19-猜你想看.md）
-→ `deployInfo()` 用 CI 显式传入的 `DEPLOY_SHA`（= `github.sha`）写 `dist/deploy.json`，并把页脚最底部占位的「部署提交 dev」注入为本次提交的短哈希与部署时间（完整 sha 放 `title`）。
+→ `deployInfo()` 用 CI 显式传入的 `DEPLOY_SHA`（= `github.sha`）写 `dist/deploy.json`，并把页脚最底部占位的「部署提交 dev」注入为本次提交的短哈希与部署时间（完整 sha 放 `title`）
+→ `versionAssets()` 给 `index.html` / `404.html` 中本站 CSS/JS 引用加 `?v=<短哈希>`：
+  `/assets/*` 是 `immutable`，URL 不带版本会让老用户一直用旧缓存的 `app.js`，
+  出现「未配 OAuth 时看不到 PAT 登录」；`/assets/js/*`、`/assets/css/*` 另在 `_headers` 与
+  `worker.js` 的 `cacheFor` 两处设为 `max-age=0, must-revalidate` 双保险。
 
 > `dist/` 即 Workers 的静态资产目录。仓库里保留了一份快照，但每次部署前都会先跑
 > `node build.mjs` 重新生成，**新文章会自动进入索引**。

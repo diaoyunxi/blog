@@ -116,7 +116,7 @@ jobs:
           for attempt in $(seq 1 12); do
             echo "::group::CI 验证部署 第 ${attempt} 次尝试"
             bad=0
-            for path in / /posts.json /assets/js/translate.js /deploy.json /api/auth-config; do
+            for path in / /posts.json "/assets/js/app.js?v=${SHORT}" /assets/js/translate.js /deploy.json /api/auth-config; do
               q=""
               if [ "$path" = "/" ] || [ "$path" = "/deploy.json" ]; then q="$CACHE_BUST"; fi
               code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" -A "$UA" "$URL$path$q" || echo ERR)
@@ -125,12 +125,14 @@ jobs:
               if [ "$path" = "/" ]; then cp /tmp/site-check.out /tmp/index.out; fi
               if [ "$path" = "/deploy.json" ]; then cp /tmp/site-check.out /tmp/deploy.json; fi
               if [ "$path" = "/api/auth-config" ]; then cp /tmp/site-check.out /tmp/auth-config.json; fi
+              if [ "$path" = "/assets/js/app.js?v=${SHORT}" ]; then cp /tmp/site-check.out /tmp/app.js; fi
             done
             if [ "$bad" = "0" ] && python3 .github/ci/verify_deploy.py \
               --sha "$EXPECTED_SHA" \
               --deploy-json /tmp/deploy.json \
               --index-html /tmp/index.out \
-              --auth-config /tmp/auth-config.json; then
+              --auth-config /tmp/auth-config.json \
+              --app-js /tmp/app.js; then
               VERIFIED=1
               echo "::endgroup::"
               break

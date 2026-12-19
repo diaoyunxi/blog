@@ -352,8 +352,22 @@ function writeDeployInfo(info) {
     (m, open, close) => `${open.replace(/ title="[^"]*"/, "")} title="${info.sha}">${info.short}${close}`);
   html = html.replace(/(<span id="deploy-time"[^>]*)>[^<]*(<\/span>)/,
     (m, open, close) => `${open}>${info.deployed_at.replace("T", " ").replace(/\.\d+Z$/, " UTC")}${close}`);
+  html = versionAssets(html, info.short);
   writeFileSync(p, html, "utf8");
-  console.log(`🔖 部署版本：${info.short}（${info.sha}）`);
+  // 404 外壳同样引用 assets，需一并版本化
+  const p404 = join(DIST, "404.html");
+  if (existsSync(p404)) writeFileSync(p404, versionAssets(readFileSync(p404, "utf8"), info.short), "utf8");
+  console.log(`🔖 部署版本：${info.short}（${info.sha}），静态资源引用已带版本参数`);
+}
+
+// 给 index.html / 404.html 里的本站 CSS/JS 引用加 ?v=<短哈希>。
+// /assets/* 的 Cache-Control 是 immutable，URL 不带版本时老用户浏览器会一直用旧缓存的
+// app.js（例如还停留在只有 OAuth 登录的版本），导致「没配 OAuth 时看不到 PAT 登录」。
+// 每次部署短哈希变化 → 引用 URL 变化 → 缓存必然失效，同时保留 immutable 的性能收益。
+function versionAssets(html, ver) {
+  if (!ver || ver === "dev") return html;
+  return html.replace(/((?:src|href)=")(\/assets\/[^"?]+)(\?[^"]*)?(")/g,
+    (m, open, path, query, close) => `${open}${path}?v=${ver}${close}`);
 }
 
 /* ---------- 主流程 ---------- */
