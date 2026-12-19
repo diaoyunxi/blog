@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""回归：build.mjs 部署版本注入 + CI 验证部署脚本。"""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+VERIFY = ROOT / '.github/ci/verify_deploy.py'
+SHA = 'A1b2C3d4E5f60718293a4b5c6d7e8f90123456789'
+SHORT = SHA[:7]
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        work = pathlib.Path(tmp) / 'blog'
+        skip = {'.git', 'node_modules', 'dist', '.ci-diag', '__pycache__'}
+        for src in ROOT.rglob('*'):
+            rel = src.relative_to(ROOT)
+            if any(part in skip for part in rel.parts):
+                continue
+            dst = work / rel
+            if src.is_dir():
+                dst.mkdir(parents=True, exist_ok=True)
+            else:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+        env = dict(os.environ, GITHUB_SHA=SHA, GITHUB_REPOSITORY='diaoyunxi/blog',
+                   GITHUB_RUN_ID='991', GITHUB_RUN_NUMBER='77',
+                   GITHUB_WORKFLOW='Deploy to Cloudflare Workers')
+        r = run(['node', 'build.mjs'], cwd=work, env=env)
+        assert r.returncode == 0, r.stderr
+        assert SHORT in r.stdout, '构建日志应打印部署短哈希'
+
+        d = json.loads((work / 'dist/deploy.json').read_text(encoding='utf-8'))
+        assert d['sha'] == SHA and d['short'] == SHORT
+        assert d['deployed_at'] and d['run_id'] == '991' and d['run_number'] == '77'
+        assert d['workflow'] == 'Deploy to Cloudflare Workers'
+        print('PASS build.mjs 生成 deploy.json（sha / short / run 元信息）')
+
+        html = (work / 'dist/index.html').read_text(encoding='utf-8')
+        assert 'site-footer__deploy' in html
+        assert f'>{SHORT}</span>' in html, '页脚应写入短哈希'
+        assert f'title="{SHA}"' in html, '页脚应带完整 sha 的 title'
+        assert 'UTC</span>' in html, '页脚应写入部署时间'
+        # 快照源 index.html 不应被改写（占位还在）
+        assert '>dev</span>' in (ROOT / 'index.html').read_text(encoding='utf-8')
+        print('PASS build.mjs 注入页脚哈希与时间（源码保持占位）')
+
+        auth = work / 'auth-config.json'
+        auth.write_text(json.dumps({'oauth_configured': False, 'pat_enabled': True}), encoding='utf-8')
+        base = [sys.executable, str(VERIFY), '--sha', SHA,
+                '--deploy-json', str(work / 'dist/deploy.json'),
+                '--index-html', str(work / 'dist/index.html'),
+                '--auth-config', str(auth)]
+        r = run(base)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert 'CI 验证部署' in r.stdout
+        print('PASS verify_deploy.py 正常用例')
+
+        # sha 不匹配
+        r = run([x if x != SHA else '0' * 40 for x in base])
+        assert r.returncode == 1 and 'sha=' in r.stdout
+        print('PASS 线上版本与本次提交不符 → 验证失败')
+
+        # 页面缺部署行
+        bad_html = work / 'bad.html'
+        bad_html.write_text('<html><body>no footer</body></html>', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(work / 'dist/index.html'))] = str(bad_html)
+        r = run(cmd)
+        assert r.returncode == 1 and '部署提交行' in r.stdout
+        print('PASS 页面未写哈希 → 验证失败')
+
+        # pat 登录不可用
+        auth.write_text(json.dumps({'pat_enabled': False}), encoding='utf-8')
+        r = run(base)
+        assert r.returncode == 1 and 'PAT 登录' in r.stdout
+        print('PASS 登录端点未部署 → 验证失败')
+
+        # deploy.json 缺 run_id（本地快照占位不应通过生产验证）
+        auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')
+        d2 = work / 'dist/deploy2.json'
+        d2.write_text(json.dumps({'sha': SHA, 'short': SHORT, 'deployed_at': 'x', 'run_id': ''}), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(work / 'dist/deploy.json'))] = str(d2)
+        r = run(cmd)
+        assert r.returncode == 1 and 'run_id' in r.stdout
+        print('PASS 非 CI 构建产物 → 验证失败')
+
+    print('全部通过')
+
+
+if __name__ == '__main__':
+    main()

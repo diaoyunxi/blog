@@ -449,6 +449,18 @@ a:hover { color: var(--accent-hover); }
   justify-content: space-between;
 }
 .site-footer a { color: var(--text-2); }
+.site-footer__deploy {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--border);
+  font-size: 0.74rem;
+  color: var(--text-3);
+  letter-spacing: 0.01em;
+}
+.site-footer__deploy [data-deploy-sha] {
+  font-family: var(--font-mono);
+  color: var(--text-2);
+}
 
 /* ---------- 工具类 ---------- */
 .visually-hidden {

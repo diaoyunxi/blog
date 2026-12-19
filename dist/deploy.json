@@ -1,0 +1,10 @@
+{
+  "sha": "dev",
+  "short": "dev",
+  "deployed_at": "local-snapshot",
+  "repository": "diaoyunxi/blog",
+  "run_id": "",
+  "run_number": "",
+  "workflow": "",
+  "note": "dist 本地快照占位；CI 构建时由 build.mjs 用 GITHUB_SHA 覆盖为真实部署提交"
+}

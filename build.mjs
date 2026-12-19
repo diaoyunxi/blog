@@ -11,6 +11,7 @@
    ============================================================ */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync, statSync, rmSync } from "node:fs";
 import { join, dirname, relative, extname, sep } from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -319,12 +320,47 @@ function copyDir(src, dest) {
   }
 }
 
+/* ---------- 部署版本：CI 构建时写入 commit hash，供页面底部展示与 CI 验证 ---------- */
+function deployInfo() {
+  // CI 里 GITHUB_SHA 就是本次部署对应的提交；本地构建回退到 git HEAD
+  let sha = (process.env.GITHUB_SHA || process.env.DEPLOY_SHA || "").trim();
+  if (!sha) {
+    try { sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); }
+    catch (_) { /* 不在 git 仓库内时保持占位 */ }
+  }
+  sha = sha || "dev";
+  return {
+    sha,
+    short: sha === "dev" ? "dev" : sha.slice(0, 7),
+    deployed_at: new Date().toISOString(),
+    repository: process.env.GITHUB_REPOSITORY || "diaoyunxi/blog",
+    run_id: process.env.GITHUB_RUN_ID || "",
+    run_number: process.env.GITHUB_RUN_NUMBER || "",
+    workflow: process.env.GITHUB_WORKFLOW || "",
+    note: "由 deploy-worker.yml 构建写入；CI 站点自检据此确认线上产物与本次提交一致",
+  };
+}
+
+function writeDeployInfo(info) {
+  writeFileSync(join(DIST, "deploy.json"), JSON.stringify(info, null, 2) + "\n", "utf8");
+  // 把页脚占位替换成本次部署的提交哈希（dist 快照里保留 "dev" 占位，CI 构建后注入真值）
+  const p = join(DIST, "index.html");
+  let html = readFileSync(p, "utf8");
+  html = html.replace(/(<span id="deploy-sha"[^>]*)>[^<]*(<\/span>)/,
+    (m, open, close) => `${open.replace(/ title="[^"]*"/, "")} title="${info.sha}">${info.short}${close}`);
+  html = html.replace(/(<span id="deploy-time"[^>]*)>[^<]*(<\/span>)/,
+    (m, open, close) => `${open}>${info.deployed_at.replace("T", " ").replace(/\.\d+Z$/, " UTC")}${close}`);
+  writeFileSync(p, html, "utf8");
+  console.log(`🔖 部署版本：${info.short}（${info.sha}）`);
+}
+
 /* ---------- 主流程 ---------- */
 function main() {
   const posts = buildPosts();
   const tree = buildTree(posts);
   copyToDist();
   const metas = extractMeta();
+  writeDeployInfo(deployInfo());
 
   // 猜你想看：构建时算好全量距离（不含自己），前端只取前 2 个
   const matrix = computeSimilarity(posts);

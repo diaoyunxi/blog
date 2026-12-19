@@ -38,6 +38,7 @@
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
  ├── GET /api/progress        → Worker：CI / 部署状态轮询（需求⑦）
+ ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章，见 20-单语文章机器翻译.md）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
@@ -62,7 +63,8 @@ npm run build     # = node build.mjs
 `dist/posts.json`（文章索引，站点据此渲染列表与树形导航，含 `meta` / `similar` 字段）、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
 → 拷贝 `index.html` / `assets/` / `blog/`（含各文章 `interactions.json`）/ `interactions/`（用户归档）/ `_headers` / `_redirects` 到 `dist/`
 → `extractMeta()` 把每篇 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内 md 覆写为纯正文（优化③，见 18-数据结构与性能.md）
-→ `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 19-猜你想看.md）。
+→ `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 19-猜你想看.md）
+→ `deployInfo()` 用 CI 的 `GITHUB_SHA` 写 `dist/deploy.json`，并把页脚最底部占位的「部署提交 dev」注入为本次提交的短哈希与部署时间（完整 sha 放 `title`）。
 
 > `dist/` 即 Workers 的静态资产目录。仓库里保留了一份快照，但每次部署前都会先跑
 > `node build.mjs` 重新生成，**新文章会自动进入索引**。

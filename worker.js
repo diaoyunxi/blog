@@ -822,6 +822,8 @@ async function handleProgress(request, env) {
 
 // 缓存策略（对应 _headers 的路径级规则）
 function cacheFor(pathname) {
+  if (pathname === "/deploy.json") return "no-store"; // CI 验证部署必须读到最新产物
+  if (pathname === "/" || pathname === "/index.html") return "no-cache";
   if (pathname.startsWith("/assets/")) return "public, max-age=31536000, immutable";
   if (pathname.startsWith("/blog/")) return "public, max-age=3600";
   return null;

@@ -295,6 +295,19 @@ TreeWalker 扫描文本节点（对应 `findNode`）、按 tag/class 忽略代�
 只作用于传入的根节点；失败时静默保留原文，切页时 `cancel()` 不再写回旧节点。
 CSP 的 `connect-src` 已放行 `https://edge.microsoft.com`。详见 [doc/20-单语文章机器翻译.md](doc/20-单语文章机器翻译.md)。
 
+## 部署版本与 CI 验证
+
+`build.mjs` 在 CI 构建时用 `GITHUB_SHA` 生成 `dist/deploy.json`（`sha` / `short` / `deployed_at` /
+`run_id` / `run_number` / `workflow`），并把**页面最底部**的页脚行写成
+`部署提交 <短哈希> · <部署时间 UTC>`；鼠标悬停可见完整 sha。本地预览与 `dist/` 快照保持 `dev` 占位。
+
+部署成功后 `deploy-worker.yml` 的「CI 验证部署」步骤借 CI runner 的浏览器 UA 拉取线上文件，
+由 `.github/ci/verify_deploy.py` 校验：`/deploy.json` 的 `sha` 必须等于本次 `GITHUB_SHA`、
+页脚必须含对应短哈希、`/api/auth-config` 的 `pat_enabled` 为真、`/api/login` 空 token 返回 400。
+首页与 deploy.json 在 `_headers` 里设 `no-cache` / `no-store`，请求另带 `?t=<run_id>` 绕开边缘缓存。
+只有全部通过才发 `::notice::…已上线`；任一项不符直接 `::error::` 让 CI 失败，
+避免"CI 绿了但线上还是旧版本"。回归用例见 `.github/ci/test_verify_deploy.py`。
+
 ## 异常兜底（防 Error 1101）
 
 Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出未捕获异常时平台返回的整页错误，
@@ -380,6 +393,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
  ├── GET /api/progress        → Worker：CI / 部署状态轮询（需求⑦）
+ ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
@@ -402,7 +416,9 @@ npm run build     # = node build.mjs
 `dist/posts.json`（文章索引，站点据此渲染列表与目录，含 `meta` 与 `similar` 字段）、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
 → 拷贝 `index.html` / `assets/` / `blog/`（含各文章 `interactions.json`）/ `interactions/`（用户归档）/ `_headers` / `_redirects` 到 `dist/`
 → `extractMeta()` 把每篇文章的 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内的 md 覆写为纯正文（优化③）
-→ `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 [doc/19-猜你想看.md](doc/19-猜你想看.md)）。
+→ `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 [doc/19-猜你想看.md](doc/19-猜你想看.md)）
+→ `deployInfo()` 读 `GITHUB_SHA`（本地回退 `git rev-parse HEAD`）写 `dist/deploy.json`，并把页脚占位的
+`部署提交 dev` 注入为本次提交的 7 位短哈希（完整 sha 放 `title`），本地 `dist/` 快照保留占位。
 
 > `dist/` 是 Workers 的静态资产目录，仓库保留一份快照并提交入库（未忽略）；
 > CI 每次部署前都会先跑 `node build.mjs` 重新生成，**新文章会自动进入索引**。

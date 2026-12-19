@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""CI 验证部署：确认线上产物就是本次提交构建出的版本。
+
+deploy-worker.yml 在 wrangler deploy 之后用浏览器 UA 拉取线上文件，
+再调用本脚本比对 GITHUB_SHA、/deploy.json、页脚哈希与登录方式配置。
+"""
+import argparse
+import json
+import pathlib
+import sys
+
+
+def load_json(path):
+    with pathlib.Path(path).open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+def verify(sha, deploy_json, index_html, auth_config):
+    short = sha[:7]
+    d = load_json(deploy_json)
+    assert d.get("sha") == sha, f"线上 deploy.json sha={d.get('sha')}，期望 {sha}"
+    assert d.get("short") == short, f"线上 short={d.get('short')}，期望 {short}"
+    assert d.get("deployed_at"), "deploy.json 缺少 deployed_at"
+    assert d.get("run_id"), "deploy.json 缺少 run_id（应由 CI 构建写入）"
+
+    html = pathlib.Path(index_html).read_text(encoding="utf-8")
+    assert "site-footer__deploy" in html, "页面缺少部署提交行"
+    assert ">" + short + "</span>" in html, f"页面底部未写入部署提交哈希 {short}"
+
+    a = load_json(auth_config)
+    assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"
+
+    print(
+        "CI 验证部署：deploy.json sha=%s，页脚哈希=%s，pat_enabled=%s，run_id=%s"
+        % (d["sha"], short, a["pat_enabled"], d["run_id"])
+    )
+    return 0
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--sha", required=True)
+    p.add_argument("--deploy-json", required=True)
+    p.add_argument("--index-html", required=True)
+    p.add_argument("--auth-config", required=True)
+    a = p.parse_args()
+    try:
+        return verify(a.sha, a.deploy_json, a.index_html, a.auth_config)
+    except (AssertionError, OSError, ValueError, KeyError) as e:
+        print(f"::error::CI 验证部署失败：{e}")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
