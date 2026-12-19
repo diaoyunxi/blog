@@ -298,8 +298,9 @@ CSP 的 `connect-src` 已放行 `https://edge.microsoft.com`。详见 [doc/20-�
 ## 部署版本与 CI 验证
 
 `build.mjs` 在 CI 构建时用 workflow 显式传入的 `DEPLOY_SHA`（= `github.sha`）生成 `dist/deploy.json`（`sha` / `short` / `deployed_at` /
-`run_id` / `run_number` / `workflow`），并把**页面最底部**的页脚行写成
-`部署提交 <短哈希> · <部署时间 UTC>`；鼠标悬停可见完整 sha。本地预览与 `dist/` 快照保持 `dev` 占位。
+`run_id` / `run_number` / `workflow` 为附加信息，npm 子进程不一定继承 runner 变量，空值不影响验证），
+并把**页面最底部**的页脚行写成 `部署提交 <短哈希> · <部署时间 UTC>`；鼠标悬停可见完整 sha。
+本地预览与 `dist/` 快照保持 `dev` 占位。
 
 部署成功后 `deploy-worker.yml` 的「CI 验证部署」步骤借 CI runner 的浏览器 UA 拉取线上文件，
 由 `.github/ci/verify_deploy.py` 校验：`/deploy.json` 的 `sha` 必须等于本次 `github.sha`、
