@@ -304,8 +304,9 @@ CSP 的 `connect-src` 已放行 `https://edge.microsoft.com`。详见 [doc/20-�
 部署成功后 `deploy-worker.yml` 的「CI 验证部署」步骤借 CI runner 的浏览器 UA 拉取线上文件，
 由 `.github/ci/verify_deploy.py` 校验：`/deploy.json` 的 `sha` 必须等于本次 `GITHUB_SHA`、
 页脚必须含对应短哈希、`/api/auth-config` 的 `pat_enabled` 为真、`/api/login` 空 token 返回 400。
-首页与 deploy.json 在 `_headers` 里设 `no-cache` / `no-store`，请求另带 `?t=<run_id>` 绕开边缘缓存。
-只有全部通过才发 `::notice::…已上线`；任一项不符直接 `::error::` 让 CI 失败，
+首页与 deploy.json 在 `_headers` 里设 `no-cache` / `no-store`，请求另带 `?t=<run_id>` 绕开边缘缓存；
+`wrangler deploy` 返回成功到静态资产全球分发生效有短暂最终一致延迟，故整套校验最多重试 12 次 × 5 秒。
+只有全部通过才发 `::notice::…已上线`；重试耗尽仍不符才 `::error::` 让 CI 失败，
 避免"CI 绿了但线上还是旧版本"。回归用例见 `.github/ci/test_verify_deploy.py`。
 
 ## 异常兜底（防 Error 1101）

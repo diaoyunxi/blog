@@ -47,7 +47,8 @@ def main():
     try:
         return verify(a.sha, a.deploy_json, a.index_html, a.auth_config)
     except (AssertionError, OSError, ValueError, KeyError) as e:
-        print(f"::error::CI 验证部署失败：{e}")
+        # 由 workflow 在重试耗尽后统一发 ::error::，避免传播延迟期间的多次误报
+        print(f"CI 验证部署未通过：{e}")
         return 1
 
 

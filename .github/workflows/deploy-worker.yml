@@ -101,23 +101,37 @@ jobs:
           URL="https://blog.diaoyunxi3878.workers.dev"
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
           SHORT="${EXPECTED_SHA:0:7}"
-          # 首页与 deploy.json 每次部署都会变，带 run_id 作 query 绕开边缘缓存
+          # 首页与 deploy.json 每次部署都会变，带 run_id 作 query 绕开边缘缓存。
+          # wrangler deploy 成功后静态资产全球分发有短暂最终一致延迟，故轮询重试最多 12 次 × 5s。
           CACHE_BUST="?t=${GITHUB_RUN_ID}"
-          for path in / /posts.json /assets/js/translate.js /deploy.json /api/auth-config; do
-            q=""
-            if [ "$path" = "/" ] || [ "$path" = "/deploy.json" ]; then q="$CACHE_BUST"; fi
-            code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" -A "$UA" "$URL$path$q")
-            echo "CI 验证部署 $path -> HTTP $code, $(wc -c < /tmp/site-check.out) bytes"
-            [ "$code" = "200" ] || { echo "::error::CI 验证部署 $path 返回 $code"; exit 1; }
-            if [ "$path" = "/" ]; then cp /tmp/site-check.out /tmp/index.out; fi
-            if [ "$path" = "/deploy.json" ]; then cp /tmp/site-check.out /tmp/deploy.json; fi
-            if [ "$path" = "/api/auth-config" ]; then cp /tmp/site-check.out /tmp/auth-config.json; fi
+          VERIFIED=0
+          for attempt in $(seq 1 12); do
+            echo "::group::CI 验证部署 第 ${attempt} 次尝试"
+            bad=0
+            for path in / /posts.json /assets/js/translate.js /deploy.json /api/auth-config; do
+              q=""
+              if [ "$path" = "/" ] || [ "$path" = "/deploy.json" ]; then q="$CACHE_BUST"; fi
+              code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" -A "$UA" "$URL$path$q" || echo ERR)
+              echo "CI 验证部署 $path -> HTTP $code, $(wc -c < /tmp/site-check.out) bytes"
+              if [ "$code" != "200" ]; then bad=1; continue; fi
+              if [ "$path" = "/" ]; then cp /tmp/site-check.out /tmp/index.out; fi
+              if [ "$path" = "/deploy.json" ]; then cp /tmp/site-check.out /tmp/deploy.json; fi
+              if [ "$path" = "/api/auth-config" ]; then cp /tmp/site-check.out /tmp/auth-config.json; fi
+            done
+            if [ "$bad" = "0" ] && python3 .github/ci/verify_deploy.py \
+              --sha "$EXPECTED_SHA" \
+              --deploy-json /tmp/deploy.json \
+              --index-html /tmp/index.out \
+              --auth-config /tmp/auth-config.json; then
+              VERIFIED=1
+              echo "::endgroup::"
+              break
+            fi
+            echo "线上资产尚未传播完成或版本不符，5 秒后重试"
+            echo "::endgroup::"
+            sleep 5
           done
-          python3 .github/ci/verify_deploy.py \
-            --sha "$EXPECTED_SHA" \
-            --deploy-json /tmp/deploy.json \
-            --index-html /tmp/index.out \
-            --auth-config /tmp/auth-config.json
+          [ "$VERIFIED" = "1" ] || { echo "::error::重试 12 次后 CI 验证部署仍未通过"; exit 1; }
           # PAT 端点确实部署：非法 token 应被 Worker 收口为 400，而不是 404/1101
           code=$(curl -sS -m 20 -o /tmp/login-check.out -w "%{http_code}" -A "$UA" \
             -X POST -H "Content-Type: application/json" -d '{"token":""}' "$URL/api/login")
