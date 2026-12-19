@@ -149,6 +149,8 @@ jobs:
         run: |
           set -uo pipefail
 
+          python .github/ci/ci_stage.py agent start "Issue #${ISSUE_NUMBER:-?} 开始生成文章（最多 ${MAX_ATTEMPTS:-3} 次尝试）"
+
           ATTEMPTS="${MAX_ATTEMPTS:-3}"
           case "$ATTEMPTS" in ''|*[!0-9]*) ATTEMPTS=3 ;; esac
           [ "$ATTEMPTS" -lt 1 ] && ATTEMPTS=1
@@ -273,6 +275,7 @@ jobs:
             echo "::error::Agent 连续 $ATTEMPTS 次未产出合法改动（需同时通过：仅 .md + 仅改动本人创建的文件），放弃"
             exit 1
           fi
+          python .github/ci/ci_stage.py agent done "第 $attempt/$ATTEMPTS 次产出合法 .md 改动"
 
       - name: 上传 Agent 执行轨迹
         if: always()
@@ -361,6 +364,8 @@ jobs:
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
+          python .github/ci/ci_stage.py push start "提交并推送到 $BASE_BRANCH"
+
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -406,6 +411,7 @@ jobs:
           # 与主分支最新进度对齐后再推（并发场景下降低冲突概率）
           git pull --rebase origin "$BASE_BRANCH"
           git push origin "HEAD:$BASE_BRANCH"
+          python .github/ci/ci_stage.py push done "已推送 $BASE_BRANCH，将触发 Worker 构建部署"
 
           SHA="$(git rev-parse HEAD)"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
@@ -469,3 +475,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --body "⚠️ 自动生成文章失败（非 Agent 环节），请查看 Actions 日志：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" || true
+
+      # 收口：无论成功/失败/取消都写一条 ci 终态，进度条据此停止轮询
+      - name: 上报阶段：CI 终态
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ "${{ steps.agent.outcome }}" = "failure" ]; then
+            python .github/ci/ci_stage.py agent failed "${MAX_ATTEMPTS:-3} 次尝试均未产出合法 .md 改动"
+          fi
+          if [ "${{ steps.push.outcome }}" = "failure" ]; then
+            python .github/ci/ci_stage.py push failed "提交或推送失败"
+          fi
+          if [ "${{ job.status }}" = "success" ]; then
+            python .github/ci/ci_stage.py ci done "运行结束，job.status=${{ job.status }}"
+          else
+            python .github/ci/ci_stage.py ci failed "运行结束，job.status=${{ job.status }}"
+          fi

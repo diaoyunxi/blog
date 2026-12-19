@@ -8,11 +8,12 @@ GitHub Issue 一创建，CI 里的 AI Agent 就按你的要求在 `blog/<中文�
 .github/
 ├── ci/
 │   ├── main.py            # Agent 主程序（OpenAI 兼容 Chat Completions + function calling）
+│   ├── ci_stage.py        # CI 阶段日志上报（结构化行写入 Actions 输出日志）
 │   └── requirements.txt
 └── workflows/
     ├── issue-blog-agent.yml   # issues.opened → 生成 → .md 校验（失败重跑）→ 直推主分支 → 回帖
     ├── auto-merge-md-pr.yml   # pull_request_target.opened/reopened → .md 校验通过则自动合并
-    └── deploy-pages.yml       # push main → 构建静态站 → 部署 Cloudflare Pages
+    └── deploy-worker.yml      # push main → 构建静态站 → 部署 Cloudflare Workers
 docs/
 └── ai-prompts.md          # AI 默认提示词全记录（system / user / 运行时追加指令 / 工具表）
 blog/                      # 博客根目录（可在 vars.BLOG_DIR 改），内容由 Agent 生成
@@ -181,6 +182,13 @@ Issue→Blog Agent 已经**直推主分支**，不再产生 PR。所以会走到
 
 Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number`。
 
+## CI 阶段日志（供进度条轮询）
+
+两条 CI 用 `.github/ci/ci_stage.py` 把「运行 CI / 检查配置 / 构建 / Cloudflare 部署 / 生成文章 / 提交推送」的过程
+打成 `[BLOG_CI_STAGE] {...}` 结构化行，写入 GitHub Actions 步骤输出日志；Agent 原有的 `[agent]` / `[trace]` 行同日志可查。
+前端进度条可用「登录态 key」轮询 Actions API 读日志还原进度，失败/取消也一定有 `ci/failed` 收口。
+字段、阶段表与轮询口径见 [doc/13-CI-阶段日志.md](doc/13-CI-阶段日志.md)。
+
 ## 安全提示（重要）
 
 - ⚠️ **任何人新建 Issue 都会触发 Agent**（已无作者身份限制）。Issue 正文原样进入模型上下文，
@@ -265,8 +273,8 @@ npm run build     # = node build.mjs
 | 构建输出目录 | `dist` |
 | 生产分支 | `main` |
 
-**方式二（CI 自动部署）**：已内置 `.github/workflows/deploy-pages.yml`，配置好
-`CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` 两个 Secret 后，`main` 每次推送自动构建并发布。
+**方式二（CI 自动部署）**：已内置 `.github/workflows/deploy-worker.yml`，配置好
+`CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` 两个 Secret 后，`main` 每次推送自动构建并部署 Worker（含静态资产）。
 
 ### 本地预览
 
