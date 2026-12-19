@@ -40,3 +40,7 @@
 >
 > `CLOUDFLARE_WORKER_NAME` 是进度条查 deployments 用的 script 名，默认 `blog`，
 > 必须与 `wrangler.toml` 的 `name` 一致。
+>
+> 单语文章的机器翻译走浏览器直连的 `client.edge` 通道，**不需要任何 Secret / Variable**；
+> 只需 `_headers` 与 `worker.js` 的 CSP `connect-src` 放行 `https://edge.microsoft.com`（已配置），
+> 见 [20-单语文章机器翻译.md](20-单语文章机器翻译.md)。

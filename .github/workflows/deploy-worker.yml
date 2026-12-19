@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           URL="https://blog.diaoyunxi3878.workers.dev"
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-          for path in / /posts.json /api/auth-config; do
+          for path in / /posts.json /assets/js/translate.js /api/auth-config; do
             code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" -A "$UA" "$URL$path")
             echo "站点自检 $path -> HTTP $code, $(wc -c < /tmp/site-check.out) bytes"
             [ "$code" = "200" ] || { echo "::error::站点自检 $path 返回 $code"; exit 1; }

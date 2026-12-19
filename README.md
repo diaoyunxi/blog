@@ -22,7 +22,8 @@ doc/
 ├── 16-互动与投稿.md       # 点赞 / 评论 / 请求新文章的写入链路
 ├── 17-进度条与部署闭环.md # 右下角进度条、CI/部署轮询、完成后自动刷新
 ├── 18-数据结构与性能.md   # 每用户一个 json、front matter → meta.json
-└── 19-猜你想看.md         # 构建时按标签算文章距离，前端取前 2 个相似文章
+├── 19-猜你想看.md         # 构建时按标签算文章距离，前端取前 2 个相似文章
+└── 20-单语文章机器翻译.md # 借鉴 xnx3/translate，仅翻译缺语种的 md 文档
 blog/                      # 博客根目录（可在 vars.BLOG_DIR 改），内容由 Agent 生成
 ├── <中文分类>/<中文主题>/cn.md   # 中文正文（含 YAML front matter）
 ├── <中文分类>/<中文主题>/en.md   # 英文正文（可选，有则前端语言切换可用）
@@ -38,6 +39,7 @@ assets/
 ├── css/base.css           # 整页样式与设计系统（明暗主题、组件）
 ├── css/markdown.css       # Markdown 正文渲染样式
 ├── js/app.js              # 路由、搜索、目录、渲染逻辑
+├── js/translate.js        # 单语文章按需机器翻译（借鉴 xnx3/translate 的 client.edge）
 └── img/favicon.svg
 build.mjs                  # 构建脚本：扫描 blog/ → posts.json / rss.xml / sitemap.xml → dist/
                            #   + 抽 front matter 为 meta.json（优化③）+ 算标签距离 similarity.json
@@ -278,6 +280,21 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 前端按需加载一次并取前 2 个，运行时不再做遍历计算。无共享标签时距离为 1，
 用分类路径重合度等做稳定次序兜底。详见 [doc/19-猜你想看.md](doc/19-猜你想看.md)。
 
+## 单语文章机器翻译
+
+`blog/<slug>/` 下可能只有 `cn.md` 或只有 `en.md`，也可能两者都有。**判定在 `renderPost`**：
+
+- **中英文件都有** → 直接按当前语言读对应 md 显示，**完全不走翻译**；
+- **只有一种语言文件**、且用户所选语言与源文件不同 → 渲染后由 `assets/js/translate.js`
+  把 md 渲染出的标题与正文（连同目录标题）做机器翻译，标题栏显示「机器翻译」徽标。
+
+实现借鉴 [xnx3/translate](https://github.com/xnx3/translate)（translate.js）的核心思路，但**不引入其全局单例**：
+TreeWalker 扫描文本节点（对应 `findNode`）、按 tag/class 忽略代码块与公式（对应 `ignore`）、
+按 40000 字符 / 900 条分批（对应 `util.split`）、走 `client.edge` 微软客户端翻译通道无需 API Key、
+译文存 `localStorage` 一级缓存（对应 `storage`）。不启用全局 DOM 监听、不渲染自带语言选择 UI，
+只作用于传入的根节点；失败时静默保留原文，切页时 `cancel()` 不再写回旧节点。
+CSP 的 `connect-src` 已放行 `https://edge.microsoft.com`。详见 [doc/20-单语文章机器翻译.md](doc/20-单语文章机器翻译.md)。
+
 ## 异常兜底（防 Error 1101）
 
 Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出未捕获异常时平台返回的整页错误，
@@ -363,6 +380,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
  ├── GET /api/progress        → Worker：CI / 部署状态轮询（需求⑦）
+ ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
 ```
@@ -372,7 +390,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`，不再写 200 rewrite）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看、单语文章机器翻译。
 
 ### 构建
 
@@ -413,5 +431,5 @@ npx wrangler dev                # 或 python3 -m http.server -d dist（无动态
 
 - 配色、字号、间距、组件 → `assets/css/base.css`（顶部 `:root` 即设计令牌）
 - 正文排版（表格、代码块、公式）→ `assets/css/markdown.css`
-- 交互逻辑 → `assets/js/app.js`
+- 交互逻辑 → `assets/js/app.js`；单语文章翻译通道 → `assets/js/translate.js`
 - 站点标题 / 描述 / 默认域名 → `index.html` 与 `build.mjs` 顶部的 `SITE_URL`

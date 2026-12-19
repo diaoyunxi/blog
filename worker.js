@@ -22,7 +22,7 @@ const SECURITY_HEADERS = {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
     "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
     "script-src 'self' https://cdn.jsdelivr.net; " +
-    "connect-src 'self' https://api.github.com; frame-ancestors 'none'",
+    "connect-src 'self' https://api.github.com https://edge.microsoft.com; frame-ancestors 'none'",
 };
 
 const UA = "diaoyunxi-blog";

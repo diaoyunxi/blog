@@ -38,6 +38,7 @@
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
  ├── GET /api/progress        → Worker：CI / 部署状态轮询（需求⑦）
+ ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章，见 20-单语文章机器翻译.md）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
 ```
@@ -48,7 +49,7 @@
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由
   `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看、单语文章机器翻译。
 - **树形导航栏**：首页主导航与文章页左侧栏共用同一个组件，按「根节点 → 分类 → 年份 → 文章」分组，每层带文章数徽标，文章行展示日期、标签与阅读时长；支持「全部展开 / 全部折叠」与当前文章高亮。配色全部沿用主题变量，图片只描述形状。
 
 ### 构建

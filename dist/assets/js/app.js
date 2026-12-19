@@ -80,6 +80,9 @@
         meLike: "点赞",
         meComment: "评论",
         guessNext: "猜你想看：",
+        translateBadge: "机器翻译",
+        translateRunning: "正在翻译…",
+        translateFailed: "翻译暂不可用，显示原文",
         loginTitle: "选择登录方式",
         loginDesc: "登录态仅保存在浏览器临时 cookie 中，不使用 JWT、不存 KV 或数据库。",
         loginOauth: "使用 GitHub OAuth 授权",
@@ -164,6 +167,9 @@
         meLike: "Like",
         meComment: "Comment",
         guessNext: "You might also like:",
+        translateBadge: "Machine translated",
+        translateRunning: "Translating…",
+        translateFailed: "Translation unavailable, showing original",
         loginTitle: "Choose a sign-in method",
         loginDesc: "Your session lives only in a temporary browser cookie — no JWT, no KV or database.",
         loginOauth: "Authorize with GitHub OAuth",
@@ -704,6 +710,29 @@
     });
   }
 
+  /* ---------- 单语文章按需机器翻译（借鉴 xnx3/translate） ---------- */
+  // 只有 cn.md 或只有 en.md、且用户语言与源文件不同时才调用；
+  // 中英文件都有的文章走不到这里（needTranslate 为 false），直接显示原文。
+  function maybeTranslatePost(roots, from, to, needTranslate) {
+    if (!needTranslate) return;
+    var badge = document.getElementById("translate-badge");
+    if (!window.BlogTranslate) {
+      if (badge) { badge.textContent = t("translateFailed"); badge.setAttribute("data-state", "failed"); }
+      return;
+    }
+    var started = window.BlogTranslate.run(roots, from, to, function (st) {
+      var b = document.getElementById("translate-badge");
+      if (!b) return;
+      b.setAttribute("data-state", st);
+      b.textContent = st === "done" ? t("translateBadge")
+        : st === "failed" ? t("translateFailed") : t("translateRunning");
+    });
+    if (!started && badge) {
+      badge.textContent = t("translateFailed");
+      badge.setAttribute("data-state", "failed");
+    }
+  }
+
   /* ---------- 渲染：文章 ---------- */
   function renderPost(slug) {
     var sorted = state.posts.slice().sort(byDateDesc);
@@ -717,6 +746,11 @@
     var file = state.lang === "en" && post.en ? post.en : (post.cn || post.en);
     var actualLang = file === post.en ? "en" : "zh-CN";
     if (!file) { renderNotFound(); return; }
+    // 中英文件都有的文章直接按语言读对应 md，绝不翻译；
+    // 只有 cn.md 或只有 en.md 时，若所选语言与源文件不同才做按需机器翻译。
+    var bilingual = !!(post.cn && post.en);
+    var targetLang = state.lang === "en" ? "en" : "zh-CN";
+    var needTranslate = !bilingual && targetLang !== actualLang;
 
     setTitle(post.title);
     setMeta("description", post.summary || post.title);
@@ -754,6 +788,10 @@
         html += '<div class="article-head__meta">';
         html += "<span>" + esc(L("postedOn")) + " " + esc(fmtDate(post.date)) + "</span>";
         html += '<span class="post-card__lang">' + (actualLang === "en" ? "EN" : "中文") + "</span>";
+        if (needTranslate) {
+          html += '<span class="translate-badge" id="translate-badge" data-state="running">'
+            + esc(L("translateRunning")) + "</span>";
+        }
         html += "<span>" + mins + esc(L("minutes")) + "</span>";
         html += "</div>";
         if (post.tags && post.tags.length) {
@@ -831,6 +869,11 @@
         window.scrollTo(0, 0);
         updateProgress();
         initInteractions(post.slug);
+        // 只翻译 md 渲染出来的标题与正文（连同目录标题），不动 UI 文案与其它页面区域
+        maybeTranslatePost(
+          [document.querySelector(".article-head__title"), prose, side].filter(Boolean),
+          actualLang, targetLang, needTranslate
+        );
       })
       .catch(function () { renderNotFound(); });
   }
@@ -1271,6 +1314,8 @@
 
   /* ---------- 路由 ---------- */
   function router() {
+    // 路由切换时让上一篇文章未完成的翻译任务不再写回旧节点
+    if (window.BlogTranslate) window.BlogTranslate.cancel();
     var r = parseRoute();
     if (r.view === "post") {
       state.query = "";

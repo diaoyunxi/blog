@@ -397,6 +397,18 @@ a:hover { color: var(--accent-hover); }
   color: var(--text-3);
   font-size: 0.88rem;
 }
+/* 单语文章按需机器翻译的状态徽标 */
+.translate-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.translate-badge[data-state="done"] { border-style: solid; border-color: var(--accent); color: var(--accent-text); }
+.translate-badge[data-state="failed"] { opacity: 0.75; }
 .article-head__tags { margin-top: var(--space-3); }
 .article-head__source { margin-top: var(--space-3); font-size: 0.88rem; }
 
