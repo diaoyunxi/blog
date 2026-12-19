@@ -322,7 +322,7 @@ Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出�
 常见于 GitHub / Cloudflare API subrequest 超时抖动。`worker.js` 有两道收口，保证只返回正常响应：
 
 - `gh()` 把 `fetch` 与响应读取包进 try/catch，网络异常转 `{ok:false, status:0}` 结构化失败，
-  各端点据此返回 502 / 降级结果，绝不冒泡；
+  并对出站握手失败（525）与 GET 网络异常自动重试，各端点据此返回 502 / 降级结果，绝不冒泡（见下节）；
 - `[assets]` 必须显式写 `binding = "ASSETS"`，否则 `env.ASSETS` 不存在，SPA 路径会整页 502/1101；
   `not_found_handling = "single-page-application"` 让未命中资产由资产层直出 `index.html`，
   `/api/*` 等仍由 `run_worker_first` 先跑 Worker。`deploy-worker.yml` 固定 `wranglerVersion: "4"`
@@ -335,6 +335,26 @@ Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出�
 此外 `/api/progress` 的 `since` 夹到合理时间范围防 `RangeError`；
 `/api/me` 优先读 `blog_login` cookie，刷新页面零外部请求。前端 `initAuth`、`pollProgress` 对失败均有容错与重试。
 回归用例见 `test_worker_1101.mjs`（模拟 GitHub 抖动、资产层异常、极端 since）。
+
+## 出站 TLS 握手失败（Error 525）
+
+**525 是 Cloudflare 定义的「SSL 握手失败」**，不是 PAT 无效、也不是本站代码抛异常 [citation:1][citation:10]。
+在 Workers 场景里，它常见于 Worker 出站 `fetch()` 第三方时的 TLS 握手：
+Cloudflare 会把失败作为**一个 `status=525` 的 Response** 返回给 `fetch()` 调用方（而不是抛异常），
+社区报告其与边缘节点的后量子混合出站加密、目标源站是否支持 `X25519MLKEM768` key group 有关，
+且只在部分边缘节点复现 [citation:12][citation:14]。`api.github.com` 正是这类源站之一。
+
+**为什么只有 PAT 登录会撞上**：全站纯浏览、OAuth（未配置）、空 token 校验都不发外部子请求；
+`POST /api/login` 是唯一立刻由 Worker 向 `api.github.com` 连发 `/user` 与 `/user/emails` 的路径，
+所以页面一切正常、一点「登入」就 525。CI runner 从 IAD 节点连续 3 次探测都拿到 401
+（GitHub 正常拒绝无效令牌），说明链路本身可用，属节点/地区相关的间歇性握手失败。
+
+**处理**：`gh()` 把 525（以及 GET 的 `status=0` 网络异常）识别为可重试，最多 3 次；
+525 表示握手阶段就失败、请求没到 GitHub，因此 POST 写操作重试也安全（不会重复创建 Issue/写文件）。
+`outboundHint()` 给出明确提示「Cloudflare 到 GitHub 的 TLS 握手失败（525）…请稍后再试或换个网络」，
+并带 `outbound_error` 让前端追加「可直接再点一次登入」，不会误报成「PAT 无效或已过期」。
+回归用例见 `test_worker_525.mjs`。若持续复现，可在 Cloudflare 控制台
+SSL/TLS → 概述 → 配置 →「源站连接与后量子加密」检查合规要求设置 [citation:14]。
 
 ## 安全提示（重要）
 

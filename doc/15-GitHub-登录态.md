@@ -30,6 +30,12 @@
 旧缓存的 `app.js` 若还把「登入」直接跳 `/auth`，`/auth` 会返回 503 引导页指向 PAT 登录，
 并提示强制刷新加载最新前端；本站 CSS/JS 引用构建时带 `?v=<短哈希>`，正常访问不会撞上这个旧缓存。
 
+**525 与 PAT**：若提交 PAT 后看到「Cloudflare 到 GitHub 的 TLS 握手失败（525）」，
+那是 Worker 出站 `fetch("https://api.github.com/user")` 的 TLS 握手失败，
+不是 PAT 无效、也不是 OAuth 未配置。`gh()` 已对 525 自动重试最多 3 次，
+仍失败时返回带 `outbound_error` 的明确提示，可直接再点一次「登入」或换网络重试；
+详见 README「出站 TLS 握手失败（Error 525）」。
+
 前端 `initAuth()` 调 `/api/me` 判断是否登录并展示邮箱与「退出」；`/logout` 清 cookie。
 登出链接带 `data-no-spa`，前端的站内链接拦截器会放行顶层跳转；OAuth 选项由 JS 设置
 `window.location.href = "/auth"` 顶层跳转。

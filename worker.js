@@ -277,14 +277,18 @@ async function handlePatLogin(request) {
   // 用 /user 校验 token 是否有效，同时拿到 login
   const u = await gh(token, "/user");
   if (!u.ok || !u.data || !u.data.login) {
-    const msg = u.status === 401 ? "PAT 无效或已过期" : `校验 PAT 失败（${u.status}）${apiMessage(u)}`;
-    return dynJson({ ok: false, error: msg }, u.status === 401 ? 401 : 502);
+    const hint = outboundHint(u);
+    const msg = hint || (u.status === 401 ? "PAT 无效或已过期" : `校验 PAT 失败（${u.status}）${apiMessage(u)}`);
+    return dynJson({ ok: false, error: msg, outbound_error: !!hint }, u.status === 401 ? 401 : 502);
   }
   const login = safeLogin(u.data.login);
 
   // 邮箱：优先 /user/emails 的已验证主邮箱；失败时退回 /user.email
   let email = "";
   const em = await gh(token, "/user/emails");
+  if (em.status === 525 || em.status === 0) {
+    return dynJson({ ok: false, error: outboundHint(em), outbound_error: true }, 502);
+  }
   const emails = Array.isArray(em.data) ? em.data : [];
   const picked = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
   if (picked && picked.email) email = picked.email;
@@ -358,13 +362,13 @@ function sleep(ms) {
 // 统一 GitHub REST 调用；token 为空时用于只读公开仓库。
 // 注意：subrequest 失败/超时会抛异常，必须在这里收口成结构化失败返回，
 // 否则异常冒泡出 fetch handler → Cloudflare Error 1101（Worker threw exception）。
-async function gh(token, path, opts) {
-  const o = opts || {};
+// 单次 GitHub API 子请求（不做重试）
+async function ghOnce(o) {
   try {
-    const res = await fetch(API_ROOT + path, {
+    const res = await fetch(API_ROOT + o.path, {
       method: o.method || "GET",
       headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(o.token ? { Authorization: `Bearer ${o.token}` } : {}),
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": UA,
@@ -380,9 +384,39 @@ async function gh(token, path, opts) {
     return { ok: res.ok, status: res.status, data, scopes };
   } catch (e) {
     const msg = String((e && e.message) || e || "network error").slice(0, 200);
-    console.log(`[worker] GitHub API 请求异常：${o.method || "GET"} ${path} — ${msg}`);
+    console.log(`[worker] GitHub API 请求异常：${o.method || "GET"} ${o.path} — ${msg}`);
     return { ok: false, status: 0, data: null, scopes: [], error: msg };
   }
+}
+
+// Cloudflare 的 Error 525 = 出站 TLS 握手失败。Worker 里 fetch() 第三方时，
+// 该错误会以「status=525 的 Response」形式返回（而不是抛异常），常见于
+// 边缘节点的后量子混合出站加密与目标源站（api.github.com）的 key group 不匹配，
+// 且只在部分边缘节点出现。此时请求并未到达 GitHub，重试是安全的（含 POST）。
+// status=0 是 ghOnce 捕获的网络异常，仅对 GET 重试，避免写操作重复执行。
+const GH_MAX_ATTEMPTS = 3;
+function ghRetryable(r, method) {
+  if (r.status === 525) return true;
+  return r.status === 0 && (!method || method === "GET");
+}
+
+async function gh(token, path, opts) {
+  const o = { ...(opts || {}), token, path };
+  let r;
+  for (let attempt = 1; attempt <= GH_MAX_ATTEMPTS; attempt++) {
+    r = await ghOnce(o);
+    if (!ghRetryable(r, o.method) || attempt === GH_MAX_ATTEMPTS) return r;
+    console.log(`[worker] GitHub API 出站握手失败（${r.status}），第 ${attempt} 次重试：${o.method || "GET"} ${path}`);
+  }
+  return r;
+}
+
+// 统一给前端的可读错误：把平台层的 525 与 GitHub 自身的错误区分开
+function outboundHint(r) {
+  if (!r) return "";
+  if (r.status === 525) return "Cloudflare 到 GitHub 的 TLS 握手失败（525），已自动重试，请稍后再试或换个网络";
+  if (r.status === 0) return "到 GitHub 的网络连接失败，请稍后重试";
+  return "";
 }
 
 function ghPath(p) {

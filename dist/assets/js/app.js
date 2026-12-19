@@ -1472,7 +1472,11 @@
           });
         })
         .then(function (res) {
-          if (!res.ok || !res.d.ok) throw new Error(res.d.error || t("loginFailed"));
+          if (!res.ok || !res.d.ok) {
+            var e = new Error(res.d.error || t("loginFailed"));
+            e.outbound = !!res.d.outbound_error;
+            throw e;
+          }
           input.value = "";
           if (res.d.warning) {
             // 权限不足时让用户先看到提示，再刷新进入登录态
@@ -1485,7 +1489,8 @@
         })
         .catch(function (err) {
           msg.hidden = false;
-          msg.textContent = (err && err.message) || t("loginFailed");
+          msg.textContent = ((err && err.message) || t("loginFailed"))
+            + (err && err.outbound ? "（可直接再点一次「登入」重试；Worker 已自动重试 3 次）" : "");
           submit.disabled = false;
           submit.textContent = t("loginPatSubmit");
         });
