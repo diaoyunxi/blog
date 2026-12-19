@@ -1,12 +1,3 @@
----
-title: page-agent 的 demo CDN 脚本与仓库介绍
-date: 2026-10-31
-lang: zh-CN
-tags: [page-agent, 前端, 智能体, CDN, DOM, 安全]
-summary: 介绍 page-agent@1.8.0 的 IIFE demo 脚本、所属仓库、三条落地路径、纯文本 DOM 工作链路、安全要点、已知局限与选型建议。
-source_issue: https://github.com/diaoyunxi/blog/issues/16
----
-
 # page-agent 的 demo CDN 脚本与仓库介绍
 
 ## 背景

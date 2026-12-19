@@ -28,11 +28,14 @@
  ├── GET /posts.json          → build.mjs 生成的文章索引
  ├── GET /blog/<分类>/<主题>/cn.md → 原始 Markdown（运行时按需拉取）
  ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
+ ├── GET /blog/<slug>/meta.json → 该文章的元数据（优化③，构建生成）
+ ├── GET /interactions/users/<login>.json → 该用户的互动归档（优化①）
  ├── GET /auth /oauth /logout → Worker：GitHub 登录态（见 15-GitHub-登录态.md）
  ├── GET /api/me              → Worker：当前登录态（不含 key）
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
- ├── GET /new                 → 请求新文章页（SPA 回退）
+ ├── GET /api/progress        → Worker：CI / 部署状态轮询（需求⑦）
+ ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
 ```
 
@@ -41,7 +44,7 @@
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `_redirects` 的
   `/post/* → /index.html 200` 做 SPA 回退；链接走 History API，中键/新标签页打开等原生行为不受影响。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页。
 - **树形导航栏**：首页主导航与文章页左侧栏共用同一个组件，按「根节点 → 分类 → 年份 → 文章」分组，每层带文章数徽标，文章行展示日期、标签与阅读时长；支持「全部展开 / 全部折叠」与当前文章高亮。配色全部沿用主题变量，图片只描述形状。
 
 ### 构建
@@ -52,7 +55,8 @@ npm run build     # = node build.mjs
 
 `build.mjs` 会：扫描 `blog/` 下的 `cn.md` / `en.md` → 解析 front matter → 生成
 `dist/posts.json`（文章索引，含阅读时长 `minutes`，站点据此渲染列表与树形导航）、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
-→ 拷贝 `index.html` / `assets/` / `blog/`（含各文章的 `interactions.json`）/ `_headers` / `_redirects` 到 `dist/`。
+→ 拷贝 `index.html` / `assets/` / `blog/`（含各文章 `interactions.json`）/ `interactions/`（用户归档）/ `_headers` / `_redirects` 到 `dist/`
+→ `extractMeta()` 把每篇 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内 md 覆写为纯正文（优化③，见 18-数据结构与性能.md）。
 
 > `dist/` 即 Workers 的静态资产目录。仓库里保留了一份快照，但每次部署前都会先跑
 > `node build.mjs` 重新生成，**新文章会自动进入索引**。
@@ -95,10 +99,11 @@ Workers 的计费单位是「**Worker 脚本被调用的次数**」，不是 HTT
 
 **已上线的动态路径**：`/auth`、`/oauth`、`/logout`、`/api/*` 已登记在
 `wrangler.toml` 的 `[assets].run_worker_first`，由 `worker.js` 顶部「扩展点」分派
-（`/api/me` 登录态，`/api/love`、`/api/comment`、`/api/new-post` 互动与投稿）。
-`/new` 由 `_redirects` 回退到 SPA 外壳，无需进 Worker。
+（`/api/me` 登录态，`/api/love`、`/api/comment`、`/api/new-post` 互动与投稿，
+`/api/progress` 进度条轮询）。`/new`、`/me` 由 `_redirects` 回退到 SPA 外壳，无需进 Worker。
 GitHub 登录态链路见 [15-GitHub-登录态.md](15-GitHub-登录态.md)，
-互动写入链路见 [16-互动与投稿.md](16-互动与投稿.md)。
+互动写入链路见 [16-互动与投稿.md](16-互动与投稿.md)，
+进度条轮询见 [17-进度条与部署闭环.md](17-进度条与部署闭环.md)。
 
 **后续要加功能**（计数器、评论、订阅、动态 API 等）：
 

@@ -2,11 +2,13 @@
    build.mjs — 静态站构建脚本（Node 原生，无依赖）
    作用：扫描 blog/ 下的 cn.md / en.md，解析 front matter，
         生成 dist/posts.json、dist/rss.xml、dist/sitemap.xml，
-        并把站点文件打包进 dist/（Cloudflare Pages 输出目录）。
-   在 Cloudflare Pages 上，每次 push 都会重新运行，自动纳入新增文章。
+        并把站点文件打包进 dist/（Workers Static Assets 目录）。
+   优化③：构建阶段把每篇 md 开头的 front matter 抽成同目录 meta.json，
+        dist 里的 md 只留纯正文；源码 blog/ 保持不动（Agent 仅能写 .md）。
+   每次 push 由 CI 重新运行，自动纳入新增文章与互动数据。
    ============================================================ */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync, statSync, rmSync } from "node:fs";
-import { join, dirname, relative, extname } from "node:path";
+import { join, dirname, relative, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -83,6 +85,8 @@ function buildPosts() {
       source_issue: fm.source_issue || "",
       cn: entry.cn || null,
       en: entry.en || null,
+      // 优化③：构建后该文章元数据会落到这里，前端/外部可直接按篇读取
+      meta: "/blog/" + dir + "/meta.json",
     });
   }
   posts.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -182,12 +186,55 @@ function escapeXml(s) {
   );
 }
 
+/* ---------- 优化③：front matter → meta.json ----------
+   只在构建产物 dist/ 上做：解析 dist/blog 下各 cn.md / en.md 开头的 YAML front matter，
+   写成同目录 meta.json，md 覆写为纯正文。源码 blog/ 不动，
+   这样 Agent 仍只写 .md（改动白名单不变），而产物结构更清晰。 */
+function stripFrontMatter(text) {
+  if (!text.startsWith("---")) return text;
+  const end = text.indexOf("\n---", 3);
+  if (end === -1) return text;
+  return text.slice(end + 4).replace(/^[\r\n]+/, "");
+}
+
+function extractMeta() {
+  const blogDist = join(DIST, "blog");
+  const files = walk(blogDist).filter((f) => /(^|\/)cn\.md$|(^|\/)en\.md$/.test(f));
+  const dirs = [...new Set(files.map(dirname))];
+  for (const dir of dirs) {
+    const cn = join(dir, "cn.md"), en = join(dir, "en.md");
+    const primary = existsSync(cn) ? cn : en;
+    const text = readFileSync(primary, "utf8");
+    const fm = parseFrontMatter(text);
+    const slug = relative(blogDist, dir).split(sep).join("/");
+    const meta = {
+      slug,
+      title: fm.title || slug.split("/").pop(),
+      date: fm.date || "",
+      lang: fm.lang || "zh-CN",
+      tags: fm.tags || [],
+      summary: fm.summary || "",
+      source_issue: fm.source_issue || "",
+      cn: existsSync(cn) ? "/blog/" + slug + "/cn.md" : null,
+      en: existsSync(en) ? "/blog/" + slug + "/en.md" : null,
+    };
+    writeFileSync(join(dir, "meta.json"), JSON.stringify(meta, null, 2) + "\n", "utf8");
+    for (const f of [cn, en]) {
+      if (!existsSync(f)) continue;
+      const raw = readFileSync(f, "utf8");
+      const body = stripFrontMatter(raw);
+      if (body !== raw) writeFileSync(f, body, "utf8");
+    }
+  }
+  return dirs.length;
+}
+
 /* ---------- 拷贝文件到 dist ---------- */
 function copyToDist() {
   if (existsSync(DIST)) rmSync(DIST, { recursive: true, force: true });
   mkdirSync(DIST, { recursive: true });
 
-  const copyList = ["index.html", "404.html", "assets", "blog", "_headers", "_redirects"];
+  const copyList = ["index.html", "404.html", "assets", "blog", "interactions", "_headers", "_redirects"];
   for (const item of copyList) {
     const src = join(ROOT, item);
     if (!existsSync(src)) continue;
@@ -211,6 +258,7 @@ function main() {
   const posts = buildPosts();
   const tree = buildTree(posts);
   copyToDist();
+  const metas = extractMeta();
   writeFileSync(
     join(DIST, "posts.json"),
     JSON.stringify({ generated: new Date().toISOString(), count: posts.length, tree, posts }, null, 2),
@@ -221,7 +269,7 @@ function main() {
   // robots
   writeFileSync(join(DIST, "robots.txt"),
     `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`, "utf8");
-  console.log(`✅ 构建完成：${posts.length} 篇文章 -> dist/`);
+  console.log(`✅ 构建完成：${posts.length} 篇文章、${metas} 份 meta.json -> dist/`);
 }
 
 main();

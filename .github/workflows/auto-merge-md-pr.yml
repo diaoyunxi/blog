@@ -1,7 +1,8 @@
 name: Auto-merge PR (md-only)
 
 # PR 打开（或重开）时自动合并 —— 前提是该 PR 的 diff 只包含白名单文件：
-#   .md 文章 + blog/**/interactions.json（互动数据，只允许新增/修改）。
+#   .md 文章 + blog/**/interactions.json + interactions/users/*.json
+#   （互动数据与用户归档，只允许新增/修改）。
 # 任何其他后缀/路径的改动都会拒绝合并，并在 PR 下留言说明。
 # 互动数据由 fork 写入后开同步 PR 合回，见 doc/16-互动与投稿.md。
 #
@@ -150,19 +151,21 @@ jobs:
 
           import re
 
-          # 白名单：.md 文章 + 各文章目录下的互动数据文件
+          # 白名单：.md 文章 + 各文章目录下的互动数据文件 + 每用户一个互动归档文件
           INTERACTION_RE = re.compile(r"^blog/[^/]+(?:/[^/]+)*/interactions\.json$")
+          USER_FILE_RE = re.compile(r"^interactions/users/[A-Za-z0-9-]{1,39}\.json$")
           def whitelisted(p):
-              return p.lower().endswith(".md") or bool(INTERACTION_RE.match(p))
+              return p.lower().endswith(".md") or bool(INTERACTION_RE.match(p)) or bool(USER_FILE_RE.match(p))
 
           files = [f for f in items if isinstance(f, dict)]
           paths = [f.get("filename", "") for f in files]
           paths = [p for p in paths if p]
 
-          # 互动数据文件是共享数据，只允许新增 / 修改，禁止删除与重命名
+          # 互动/用户归档文件是共享数据，只允许新增 / 修改，禁止删除与重命名
           bad_interaction = {
               f.get("filename") for f in files
-              if INTERACTION_RE.match(f.get("filename", "") or "")
+              if (INTERACTION_RE.match(f.get("filename", "") or "")
+                  or USER_FILE_RE.match(f.get("filename", "") or ""))
               and (f.get("status") or "").lower() not in ("added", "modified")
           }
           non_allowed = sorted({p for p in paths if not whitelisted(p)} | bad_interaction)
@@ -183,7 +186,7 @@ jobs:
           emit("md_list", "\n".join(f"- `{p}`" for p in allowed) or "（无）")
 
           # 供下一步归属校验使用：[{"path","status","previous_filename"}]
-          # 互动 json 是所有人共用的数据文件，不做「创建者归属」校验，
+          # 互动 json / 用户归档 json 不做「创建者归属」校验，
           # 只把 .md 文章交给 check_changes.py（避免把首个点赞者当成文件主人）。
           changes = []
           for f in files:
@@ -212,7 +215,7 @@ jobs:
               print("::warning::该 PR 包含白名单外改动，不自动合并")
               emit("ok", "false")
           else:
-              print("::notice::该 PR 改动全部在白名单内（.md / interactions.json），可自动合并")
+              print("::notice::该 PR 改动全部在白名单内（.md / interactions.json / users/*.json），可自动合并")
               emit("ok", "true")
           PY
 
@@ -250,8 +253,8 @@ jobs:
               body = "\n".join([
                   f"⛔ **未自动合并**：该 PR 的改动中包含白名单外的文件（共 {n_count} 个）。",
                   "",
-                  "本仓库的自动合并规则是 **diff 仅允许 `.md` 文章与 `blog/**/interactions.json` 互动数据文件**",
-                  "（互动文件只允许新增 / 修改，不允许删除或重命名）：",
+                  "本仓库的自动合并规则是 **diff 仅允许 `.md` 文章、`blog/**/interactions.json` 与 `interactions/users/*.json`**",
+                  "（互动/归档文件只允许新增 / 修改，不允许删除或重命名）：",
                   "",
                   n_list,
                   "",
@@ -451,7 +454,7 @@ jobs:
           src = "外部 fork 投稿" if fork == "true" else "同仓库分支"
 
           body = "\n".join([
-              f"✅ **已自动合并**（改动均在白名单内：.md / interactions.json，共 {total} 个）",
+              f"✅ **已自动合并**（改动均在白名单内：.md / interactions.json / users/*.json，共 {total} 个）",
               "",
               f"- 合并方式：`{method}`",
               f"- 目标分支：`{base}`",

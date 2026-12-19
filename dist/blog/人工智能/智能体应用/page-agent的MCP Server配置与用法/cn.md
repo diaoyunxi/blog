@@ -1,12 +1,3 @@
----
-title: page-agent 的 MCP Server 配置与用法
-date: 2026-11-01
-lang: zh-CN
-tags: [page-agent, MCP, 智能体, 浏览器自动化, GUI Agent]
-summary: 介绍 alibaba/page-agent 项目中 MCP Server（@page-agent/mcp）的作用、安装、接入 MCP 客户端的配置方法，以及典型使用场景与限制。
-source_issue: https://github.com/diaoyunxi/blog/issues/25
----
-
 # page-agent 的 MCP Server 配置与用法
 
 ## 背景：page-agent 是什么

@@ -23,8 +23,14 @@
 | `GITHUB_CLIENT_ID` | Worker Secret | 登录用 | GitHub OAuth App 的 Client ID，配在 Cloudflare Worker 上 |
 | `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用 | GitHub OAuth App 的 Client Secret，配在 Cloudflare Worker 上 |
 | `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
+| `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Worker Secret / Variable | 进度条用 | Worker 侧代查部署状态；或 `CLOUDFLARE_GLOBAL_API_KEY` + `CLOUDFLARE_EMAIL` |
+| `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 查部署用，默认 `diaoyunxi-blog` |
 
 > 前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 属于
 > **Cloudflare Worker Secrets**，用 `npx wrangler secret put <名称>` 或在 Cloudflare 控制台配置，
 > 不写进仓库、也不放在 Actions 里。OAuth App 的回调地址与登录链路见
 > [15-GitHub-登录态.md](15-GitHub-登录态.md)。
+>
+> 同名的 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 在 **Actions** 里用于 `wrangler deploy`，
+> 在 **Worker** 里用于进度条查部署状态，两边各配一次。未配 Worker 侧时进度条按 CI 成功近似判定，
+> 见 [17-进度条与部署闭环.md](17-进度条与部署闭环.md)。

@@ -1,12 +1,3 @@
----
-title: OpenClaw：把 AI 助手装进你聊天工具里的开源 Agent
-date: 2026-11-01
-lang: zh-CN
-tags: [OpenClaw, AI助手, 智能体, 开源, LLM, 本地部署]
-summary: 从实现到使用完整介绍 OpenClaw：Gateway/渠道/技能/插件的架构、源码开发循环、多渠道接入、共享会话与安全注意事项
-source_issue: https://github.com/diaoyunxi/blog/issues/21
----
-
 # OpenClaw：把 AI 助手装进你聊天工具里的开源 Agent
 
 ## 背景：它解决什么问题

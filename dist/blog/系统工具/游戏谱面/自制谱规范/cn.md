@@ -1,12 +1,3 @@
----
-title: Phigros 自制谱（Fanmade）JSON 文件规范与写法
-date: 2026-10-31
-lang: zh-CN
-tags: [Phigros, 音乐游戏, 谱面制作, JSON, Sonolus, PGR编辑器]
-summary: 探究 Phigros 自制谱面的 JSON 文件结构、必填字段、音符与判定线写法，以及打包与调试要点
-source_issue: https://github.com/diaoyunxi/blog/issues/19
----
-
 # Phigros 自制谱（Fanmade）JSON 文件规范与写法
 
 ## 一、背景：什么是 Phigros 自制谱

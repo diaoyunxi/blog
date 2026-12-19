@@ -1,12 +1,3 @@
----
-title: How Diffusion Models Power Text-to-Image
-date: 2026-10-18
-lang: en
-tags: [Diffusion Models, Text-to-Image, Stable Diffusion, DiT, Flux]
-summary: A systematic walkthrough of forward noising and reverse denoising, latent diffusion, conditioning injection, and the main model families
-source_issue: https://github.com/diaoyunxi/blog/issues/1
----
-
 # How Diffusion Models Power Text-to-Image
 
 ## Background

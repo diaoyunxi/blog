@@ -61,6 +61,24 @@
         newPostDone: "提交成功",
         commentRequired: "评论内容不能为空",
         submitFailed: "提交失败",
+        progressRunning: "运行中",
+        progressDone: "已完成",
+        progressFailed: "未完成",
+        progressWaiting: "正在等待部署…",
+        progressFinished: "部署完成，正在刷新…",
+        progressFailedTitle: "部署未完成，可稍后重试",
+        progressGitHubApi: "请求 GitHub API",
+        progressCi: "运行 CI",
+        progressDeploy: "Cloudflare 部署",
+        progressRefresh: "自动刷新",
+        progressManualRefresh: "立即刷新",
+        progressExpand: "展开部署进度",
+        progressCollapse: "收起部署进度",
+        meTitle: "我的互动",
+        meSub: "你在站内点赞与评论过的文章，读取你自己名下的一个 json 即可，无需遍历全站。",
+        meEmpty: "还没有互动记录，去文章页点个赞或留个言吧。",
+        meLike: "点赞",
+        meComment: "评论",
       },
       en: {
         heroEyebrow: "ISSUE-DRIVEN AI BILINGUAL BLOG",
@@ -109,6 +127,24 @@
         newPostDone: "Submitted",
         commentRequired: "Comment cannot be empty",
         submitFailed: "Submit failed",
+        progressRunning: "Running",
+        progressDone: "Done",
+        progressFailed: "Failed",
+        progressWaiting: "Waiting for deployment…",
+        progressFinished: "Deployed, refreshing…",
+        progressFailedTitle: "Deployment did not finish, try again later",
+        progressGitHubApi: "GitHub API request",
+        progressCi: "Running CI",
+        progressDeploy: "Cloudflare deploy",
+        progressRefresh: "Auto refresh",
+        progressManualRefresh: "Refresh now",
+        progressExpand: "Expand deploy status",
+        progressCollapse: "Collapse deploy status",
+        meTitle: "My activity",
+        meSub: "Posts you liked or commented on — loaded from one JSON file under your name.",
+        meEmpty: "No activity yet. Like a post or leave a comment.",
+        meLike: "Like",
+        meComment: "Comment",
       },
     },
   };
@@ -164,6 +200,7 @@
     var m = path.match(/^\/post\/(.+?)\/?$/);
     if (m) return { view: "post", slug: m[1] };
     if (path === "/new" || path === "/new/") return { view: "new" };
+    if (path === "/me" || path === "/me/") return { view: "me" };
     var params = new URLSearchParams(location.search);
     return { view: "home", q: params.get("q") || "", cat: normPath(params.get("cat") || "") };
   }
@@ -208,7 +245,7 @@
     if (!md.startsWith("---")) return md;
     var end = md.indexOf("\n---", 3);
     if (end === -1) return md;
-    return md.slice(end + 4).replace(/^\n+/, "");
+    return md.slice(end + 4).replace(/^[\r\n]+/, "");
   }
 
   function renderMarkdown(md) {
@@ -807,6 +844,7 @@
         .then(function (d) {
           showInteractionMsg(d.duplicated ? (d.message || t("loved")) : t("interactionPending"), false);
           if (after) after(d);
+          if (!d.duplicated) startDeployProgress();
         })
         .catch(function (e) { showInteractionMsg(e.message || t("submitFailed"), true); })
         .then(function () {
@@ -899,11 +937,212 @@
               msg.appendChild(a);
             }
             form.reset();
+            startDeployProgress();
           })
           .catch(function (err) { setMsg(err.message || t("submitFailed"), true); })
           .then(function () { if (submitBtn) submitBtn.disabled = false; });
       });
     }
+  }
+
+  /* ---------- 部署进度条（需求⑦） ---------- */
+  var PROGRESS_SINCE_KEY = "blog-progress-since";
+  var PROGRESS_POS_KEY = "blog-refresh-pos";
+  var PROGRESS_STAGE_LABEL = {
+    github_api: "progressGitHubApi",
+    ci: "progressCi",
+    deploy: "progressDeploy",
+    refresh: "progressRefresh",
+  };
+  var progressTimer = null;
+  var progressLoading = false;
+
+  function clearProgressStorage() {
+    try { sessionStorage.removeItem(PROGRESS_SINCE_KEY); } catch (e) {}
+  }
+
+  // 刷新前把滚动位置写进 #，刷新后恢复（笔记要求「url 带 # 回到刷新前位置」）
+  function refreshPageWithHash() {
+    var y = Math.round(window.scrollY || window.pageYOffset || 0);
+    try { sessionStorage.setItem(PROGRESS_POS_KEY, String(y)); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search + "#pos=" + y);
+    location.reload();
+  }
+
+  function restoreScrollFromHash() {
+    var m = /^#pos=(\d+)$/.exec(location.hash || "");
+    var y = m ? parseInt(m[1], 10) : NaN;
+    if (isNaN(y)) {
+      try { y = parseInt(sessionStorage.getItem(PROGRESS_POS_KEY) || "", 10); } catch (e) {}
+    }
+    if (isNaN(y)) return;
+    try { sessionStorage.removeItem(PROGRESS_POS_KEY); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search);
+    var tries = 0;
+    var apply = function () {
+      window.scrollTo(0, y);
+      tries++;
+      if (tries < 8) setTimeout(apply, 250); // 等 SPA / markdown 渲染完
+    };
+    setTimeout(apply, 100);
+  }
+
+  function renderProgress(d) {
+    var box = document.getElementById("deploy-progress");
+    var stateEl = document.getElementById("deploy-progress-state");
+    var titleEl = document.getElementById("deploy-progress-title");
+    var stagesEl = document.getElementById("deploy-progress-stages");
+    var detailEl = document.getElementById("deploy-progress-detail");
+    var badgeEl = document.getElementById("deploy-progress-badge");
+    var refreshBtn = document.getElementById("deploy-progress-refresh");
+    if (!box) return;
+    box.hidden = false;
+    box.classList.toggle("is-done", d.status === "done");
+    box.classList.toggle("is-failed", d.status === "failed");
+    var stateKey = d.status === "done" ? "progressDone" : (d.status === "failed" ? "progressFailed" : "progressRunning");
+    if (stateEl) stateEl.textContent = t(stateKey);
+    if (titleEl) {
+      titleEl.textContent = d.status === "done" ? t("progressFinished")
+        : (d.status === "failed" ? t("progressFailedTitle") : t("progressWaiting"));
+    }
+    var list = (d.stages || []).map(function (s) {
+      return '<li class="deploy-progress__stage is-' + esc(s.status) + '">'
+        + '<span class="deploy-progress__dot"></span>'
+        + '<span>' + esc(t(PROGRESS_STAGE_LABEL[s.key] || s.key)) + '</span></li>';
+    }).join("");
+    if (stagesEl) stagesEl.innerHTML = list;
+    if (badgeEl) {
+      var done = (d.stages || []).filter(function (s) { return s.status === "done"; }).length;
+      badgeEl.textContent = done + "/" + (d.stages || []).length;
+    }
+    if (detailEl) {
+      var bits = [];
+      if (d.deploy && d.deploy.detail) bits.push(d.deploy.detail);
+      if (d.run && d.run.url) bits.push("CI #" + d.run.id);
+      if (d.timed_out) bits.push(t("progressFailed"));
+      detailEl.textContent = bits.join(" · ");
+    }
+    if (refreshBtn) refreshBtn.hidden = d.status !== "failed";
+  }
+
+  function pollProgress() {
+    if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
+    var since = "";
+    try { since = sessionStorage.getItem(PROGRESS_SINCE_KEY) || ""; } catch (e) {}
+    if (!since || progressLoading) return;
+    progressLoading = true;
+    fetch("/api/progress?since=" + encodeURIComponent(since), { credentials: "same-origin" })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
+          return d;
+        });
+      })
+      .then(function (d) {
+        renderProgress(d);
+        if (d.should_refresh) {
+          clearProgressStorage();
+          setTimeout(refreshPageWithHash, 1200);
+          return;
+        }
+        if (d.status === "failed" || d.timed_out) return;
+        progressTimer = setTimeout(pollProgress, 5000);
+      })
+      .catch(function (e) {
+        var detail = document.getElementById("deploy-progress-detail");
+        if (detail) detail.textContent = e.message || t("submitFailed");
+        progressTimer = setTimeout(pollProgress, 8000);
+      })
+      .then(function () { progressLoading = false; });
+  }
+
+  function startDeployProgress() {
+    var since = new Date().toISOString();
+    try { sessionStorage.setItem(PROGRESS_SINCE_KEY, since); } catch (e) {}
+    var box = document.getElementById("deploy-progress");
+    var panel = document.getElementById("deploy-progress-panel");
+    var toggle = document.getElementById("deploy-progress-toggle");
+    if (box) box.hidden = false;
+    if (panel) panel.hidden = false;
+    if (toggle) toggle.setAttribute("aria-expanded", "true");
+    renderProgress({
+      status: "running",
+      stages: [
+        { key: "github_api", status: "done" },
+        { key: "ci", status: "running" },
+        { key: "deploy", status: "pending" },
+        { key: "refresh", status: "pending" },
+      ],
+    });
+    pollProgress();
+  }
+
+  function initDeployProgress() {
+    var toggle = document.getElementById("deploy-progress-toggle");
+    var panel = document.getElementById("deploy-progress-panel");
+    if (toggle && panel) {
+      toggle.addEventListener("click", function () {
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute("aria-expanded", String(!panel.hidden));
+        toggle.setAttribute("aria-label", t(panel.hidden ? "progressExpand" : "progressCollapse"));
+      });
+    }
+    var refreshBtn = document.getElementById("deploy-progress-refresh");
+    if (refreshBtn) refreshBtn.addEventListener("click", function () { clearProgressStorage(); refreshPageWithHash(); });
+    var since = "";
+    try { since = sessionStorage.getItem(PROGRESS_SINCE_KEY) || ""; } catch (e) {}
+    if (since) {
+      var box = document.getElementById("deploy-progress");
+      if (box) box.hidden = false;
+      pollProgress(); // 刷新后自动接着轮询
+    }
+  }
+
+  /* ---------- 个人页（优化①：每用户一个 json） ---------- */
+  function renderMePage() {
+    setTitle(t("meTitle"));
+    setMeta("description", t("meSub"));
+    var html = '<div class="me-page">';
+    html += '<a class="back-link" href="/">';
+    html += '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>';
+    html += esc(t("back")) + "</a>";
+    html += '<h1 class="me-page__title">' + esc(t("meTitle")) + "</h1>";
+    html += '<p class="me-page__sub">' + esc(t("meSub")) + "</p>";
+    html += '<div class="me-page__list" id="me-list"><p class="me-page__empty">' + esc(t("loading")) + "</p></div>";
+    html += "</div>";
+    app.innerHTML = html;
+    window.scrollTo(0, 0);
+
+    var list = document.getElementById("me-list");
+    fetch("/api/me", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+      .then(function (d) {
+        if (!d.logged_in || !d.login) {
+          list.innerHTML = '<p class="me-page__empty">' + esc(t("loginFirst")) + "</p>";
+          return null;
+        }
+        return fetch("/interactions/users/" + encodeURIComponent(d.login) + ".json?t=" + Date.now())
+          .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+          .then(function (data) {
+            var items = (data && Array.isArray(data.items) ? data.items : []).slice().reverse();
+            if (!items.length) {
+              list.innerHTML = '<p class="me-page__empty">' + esc(t("meEmpty")) + "</p>";
+              return;
+            }
+            list.innerHTML = items.map(function (it) {
+              var kind = it.kind === "comment" ? t("meComment") : t("meLike");
+              var row = '<div class="me-page__item">';
+              row += '<span class="me-page__kind">' + esc(kind) + "</span>";
+              row += '<a class="me-page__link" href="' + postUrl(it.slug || "") + '">' + esc(it.slug || "") + "</a>";
+              if (it.at) row += '<time class="me-page__time">' + esc(String(it.at).slice(0, 10)) + "</time>";
+              if (it.text) row += '<p class="me-page__text">' + esc(it.text) + "</p>";
+              return row + "</div>";
+            }).join("");
+          });
+      })
+      .catch(function () {
+        if (list) list.innerHTML = '<p class="me-page__empty">' + esc(t("meEmpty")) + "</p>";
+      });
   }
 
   /* ---------- 搜索面板 ---------- */
@@ -956,6 +1195,8 @@
       renderPost(r.slug);
     } else if (r.view === "new") {
       renderNewPage();
+    } else if (r.view === "me") {
+      renderMePage();
     } else {
       state.query = r.q || "";
       state.category = r.cat || "";
@@ -1014,6 +1255,8 @@
     applyLang();
     initAuth();
     initPrivacy();
+    initDeployProgress();
+    restoreScrollFromHash();
 
     document.getElementById("theme-toggle").addEventListener("click", function () {
       state.theme = state.theme === "dark" ? "light" : "dark";

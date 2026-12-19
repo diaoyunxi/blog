@@ -1,0 +1,18 @@
+{
+  "slug": "后端/GUI框架/Rust常用UI框架与适用场景",
+  "title": "Rust 常用 UI 框架详解与适用场景",
+  "date": "2026-11-15",
+  "lang": "zh-CN",
+  "tags": [
+    "Rust",
+    "GUI",
+    "Tauri",
+    "Slint",
+    "egui",
+    "iced"
+  ],
+  "summary": "介绍 Rust 生态里几款主流的 UI 框架（Tauri / Slint / egui / iced），逐一说明其原理、代码风格与最适场景。",
+  "source_issue": "https://github.com/diaoyunxi/blog/issues/28",
+  "cn": "/blog/后端/GUI框架/Rust常用UI框架与适用场景/cn.md",
+  "en": null
+}

@@ -1,0 +1,17 @@
+{
+  "slug": "人工智能/生成式模型/llama-server本地LLM服务",
+  "title": "llama.cpp 的 llama-server：本地 LLM 服务指南",
+  "date": "2026-11-10",
+  "lang": "zh-CN",
+  "tags": [
+    "llama.cpp",
+    "llama-server",
+    "LLM",
+    "本地部署",
+    "OpenAI兼容API"
+  ],
+  "summary": "介绍 llama.cpp 中 llama-server 的定位、组成、快速上手、关键参数、API 用法、安全注意与常见坑。",
+  "source_issue": "https://github.com/diaoyunxi/blog/issues/27",
+  "cn": "/blog/人工智能/生成式模型/llama-server本地LLM服务/cn.md",
+  "en": null
+}

@@ -1,12 +1,3 @@
----
-title: OpenClaw 与 DeepSeek Harness 区别详解
-date: 2026-10-31
-lang: zh-CN
-tags: [智能体, 开源, 对比, OpenClaw, DeepSeek]
-summary: 横向对比 OpenClaw 与 DeepSeek Harness 的定位、核心机制、扩展方式、安全模型与适用场景
-source_issue: https://github.com/diaoyunxi/blog/issues/22
----
-
 # OpenClaw 与 DeepSeek Harness 区别详解
 
 ## 背景：它俩分别解决什么问题

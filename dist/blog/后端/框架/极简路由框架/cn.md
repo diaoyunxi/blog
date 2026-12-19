@@ -1,12 +1,3 @@
----
-title: Express 框架：从原理到用法的一次系统介绍
-date: 2026-10-31
-lang: zh-CN
-tags: [Node.js, Express, Web框架, 中间件, 路由]
-summary: 系统介绍 Express：它解决什么问题、内部怎么工作、最小示例到完整项目、常用配置、安全注意事项、常见坑与选型建议。
-source_issue: https://github.com/diaoyunxi/blog/issues/18
----
-
 # Express 框架：从原理到用法的一次系统介绍
 
 ## 背景：Express 解决什么问题

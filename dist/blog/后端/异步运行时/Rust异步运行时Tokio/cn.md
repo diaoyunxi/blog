@@ -1,12 +1,3 @@
----
-title: Tokio 异步运行时：实现原理与使用方法
-date: 2026-11-01
-lang: zh-CN
-tags: [Rust, Tokio, 异步, 后端]
-summary: 介绍 tokio-rs/tokio 的组件构成、调度器原理、feature 体系与常见用法。
-source_issue: https://github.com/diaoyunxi/blog/issues/23
----
-
 # Tokio 异步运行时：实现原理与使用方法
 
 ## 背景：为什么需要 Tokio

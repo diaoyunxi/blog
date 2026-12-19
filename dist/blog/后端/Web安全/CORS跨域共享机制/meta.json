@@ -1,0 +1,17 @@
+{
+  "slug": "后端/Web安全/CORS跨域共享机制",
+  "title": "CORS 跨域共享机制：原理、初衷、优缺点与绕过方法",
+  "date": "2026-11-07",
+  "lang": "zh-CN",
+  "tags": [
+    "CORS",
+    "跨域",
+    "同源策略",
+    "Web安全",
+    "预检请求"
+  ],
+  "summary": "从同源策略的约束出发，讲清 CORS 的 HTTP 头机制、简单请求与预检流程、配置优缺点，以及常见绕过与攻击手段。",
+  "source_issue": "https://github.com/diaoyunxi/blog/issues/26",
+  "cn": "/blog/后端/Web安全/CORS跨域共享机制/cn.md",
+  "en": null
+}

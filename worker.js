@@ -201,13 +201,20 @@ async function handleOAuth(request, env) {
   return new Response(null, { status: 302, headers });
 }
 
-// /api/me：前端查登录态，绝不回传 key
-function handleMe(request, env) {
+// /api/me：前端查登录态，绝不回传 key；login 供个人页定位自己的 json
+async function handleMe(request, env) {
   const cookies = parseCookies(request.headers.get("Cookie"));
-  const loggedIn = !!(cookies[COOKIE_KEY] && cookies[COOKIE_EMAIL]);
+  const key = loginKey(request);
+  const loggedIn = !!(key && cookies[COOKIE_EMAIL]);
+  let login = "";
+  if (key) {
+    const u = await gh(key, "/user");
+    if (u.ok && u.data) login = safeLogin(u.data.login || "");
+  }
   return dynJson({
     logged_in: loggedIn,
     email: loggedIn ? cookies[COOKIE_EMAIL] : null,
+    login,
     scope: oauthConfig(env).scope,
   }, 200);
 }
@@ -237,8 +244,15 @@ const UPSTREAM_REPO = "blog";
 const UPSTREAM = `${UPSTREAM_OWNER}/${UPSTREAM_REPO}`;
 const BRANCH = "main";
 const INTERACTION_FILE = "interactions.json";
+const USER_DIR = "interactions/users"; // 优化①：每个用户一个 json，个人页只读一个文件
 const MAX_COMMENT = 1000;
 const MAX_INTERACTIONS = 500; // 单个文件每个字段最多保留的条数（防无限膨胀）
+const MAX_USER_ITEMS = 500;
+
+// GitHub login 只含字母数字与连字符，可直接用作文件名
+function safeLogin(s) {
+  return typeof s === "string" && /^[A-Za-z0-9-]{1,39}$/.test(s) ? s : "";
+}
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -416,6 +430,50 @@ async function writeInteractions(token, forkName, path, cur, entry, kind) {
   return { duplicated: false, commit: (r.data.commit || {}).sha || "" };
 }
 
+// 优化①：把本次互动同时写进「该用户自己的 json」，个人页无需遍历全站文章
+async function writeUserRecord(token, forkName, login, slug, kind, text) {
+  const loginName = safeLogin(login);
+  if (!loginName) return; // 不合法 login 直接跳过，不影响主链路
+  const path = `${USER_DIR}/${loginName}.json`;
+  const r = await gh(token, `/repos/${forkName}/contents/${ghPath(path)}?ref=${BRANCH}`);
+  let sha = null;
+  let items = [];
+  if (r.status === 404) {
+    // 首次互动，新建用户文件
+  } else if (!r.ok) {
+    throw new ApiError(502, `读取用户互动文件失败（${r.status}）${apiMessage(r)}`);
+  } else {
+    sha = r.data.sha;
+    try {
+      const d = JSON.parse(base64Decode(r.data.content));
+      if (d && Array.isArray(d.items)) {
+        items = d.items
+          .filter((x) => x && typeof x === "object")
+          .map((x) => ({
+            slug: cleanText(x.slug, 200),
+            kind: x.kind === "comment" ? "comment" : "love",
+            at: cleanText(x.at, 40),
+            text: cleanText(x.text, MAX_COMMENT),
+          }))
+          .filter((x) => x.slug)
+          .slice(-MAX_USER_ITEMS);
+      }
+    } catch (_) { /* 非法内容按空处理 */ }
+  }
+  // 同一篇文章的同类互动只记一条（点赞本来就是每人每篇一次）
+  if (items.some((x) => x.slug === slug && x.kind === kind)) return;
+  items.push({ slug, kind, at: new Date().toISOString(), text: kind === "comment" ? text : "" });
+  if (items.length > MAX_USER_ITEMS) items = items.slice(-MAX_USER_ITEMS);
+  const body = {
+    message: `互动归档：${loginName} ${kind === "love" ? "点赞" : "评论"} ${slug}`,
+    content: base64Encode(JSON.stringify({ login: loginName, items }, null, 2) + "\n"),
+    branch: BRANCH,
+  };
+  if (sha) body.sha = sha;
+  const w = await gh(token, `/repos/${forkName}/contents/${ghPath(path)}`, { method: "PUT", body });
+  if (!w.ok) throw new ApiError(502, `写入用户互动文件失败（${w.status}）${apiMessage(w)}`);
+}
+
 // 把 fork 的改动开成同步 PR（已有 open PR 则复用）
 async function ensureInteractionPR(token, login, path) {
   const q = `/repos/${UPSTREAM}/pulls?state=open&head=${encodeURIComponent(login + ":" + BRANCH)}&base=${BRANCH}&per_page=5`;
@@ -477,6 +535,9 @@ async function handleInteraction(request, env, kind) {
     if (w.duplicated) {
       return dynJson({ ok: true, duplicated: true, message: "你已经为这篇文章点过赞了" });
     }
+    // 优化①：同步写一份到该用户自己的 json（失败不阻断主链路）
+    try { await writeUserRecord(key, forkName, login, slug, kind, text); }
+    catch (e) { console.log(`[worker] 用户互动归档失败：${e && e.message}`); }
     const pr = await ensureInteractionPR(key, login, path);
     return dynJson({
       ok: true,
@@ -534,6 +595,135 @@ async function handleNewPost(request) {
   }
 }
 
+/* ============================================================
+   进度条轮询（需求⑦）
+   - CI：用「登录态 key」查 GitHub Actions runs（只做只读请求）
+   - Cloudflare 部署：用 Worker 侧的 API token 或 global key 查 deployments
+   两种凭据都只在 Worker 内使用，不会发给浏览器。
+   优化②（sha 对比）按要求不实现。
+   ============================================================ */
+const CF_API = "https://api.cloudflare.com/client/v4";
+const DEPLOY_WORKFLOW = "Deploy to Cloudflare Workers";
+
+const PROGRESS_STAGES = [
+  { key: "github_api", label: "请求 GitHub API" },
+  { key: "ci", label: "运行 CI" },
+  { key: "deploy", label: "Cloudflare 部署" },
+  { key: "refresh", label: "自动刷新" },
+];
+
+// Cloudflare 凭据：优先 API Token，其次 Global API Key + Email
+function cfAuth(env) {
+  const account = env.CLOUDFLARE_ACCOUNT_ID || "";
+  const script = env.CLOUDFLARE_WORKER_NAME || "diaoyunxi-blog";
+  if (env.CLOUDFLARE_API_TOKEN && account) {
+    return { headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}` }, account, script, via: "api_token" };
+  }
+  if (env.CLOUDFLARE_GLOBAL_API_KEY && env.CLOUDFLARE_EMAIL && account) {
+    return {
+      headers: { "X-Auth-Email": env.CLOUDFLARE_EMAIL, "X-Auth-Key": env.CLOUDFLARE_GLOBAL_API_KEY },
+      account, script, via: "global_key",
+    };
+  }
+  return null;
+}
+
+// 查部署列表，返回「since 之后是否有新部署」
+async function cfDeployStatus(env, sinceMs) {
+  const auth = cfAuth(env);
+  if (!auth) {
+    return { checked: false, status: "unknown", detail: "未配置 Cloudflare 部署查询凭据，按 CI 完成判定" };
+  }
+  const url = `${CF_API}/accounts/${encodeURIComponent(auth.account)}/workers/scripts/${encodeURIComponent(auth.script)}/deployments`;
+  let res;
+  try {
+    res = await fetch(url, { headers: { ...auth.headers, Accept: "application/json", "User-Agent": UA } });
+  } catch (e) {
+    return { checked: false, status: "unknown", detail: `Cloudflare API 请求失败：${e && e.message}` };
+  }
+  const raw = await res.json().catch(() => ({}));
+  if (!res.ok || raw.success === false) {
+    const err = (raw.errors && raw.errors[0] && raw.errors[0].message) || res.status;
+    return { checked: false, status: "unknown", detail: `Cloudflare API 返回 ${res.status}：${err}` };
+  }
+  let list = raw.result;
+  if (list && !Array.isArray(list)) list = list.deployments || list.items || [];
+  if (!Array.isArray(list)) list = [];
+  const times = list
+    .map((d) => Date.parse(d.created_on || d.modified_on || ""))
+    .filter((n) => !Number.isNaN(n));
+  const latest = times.length ? Math.max(...times) : 0;
+  return {
+    checked: true,
+    via: auth.via,
+    status: latest && latest >= sinceMs - 5000 ? "done" : "pending",
+    latest: latest ? new Date(latest).toISOString() : "",
+    detail: latest ? `最近部署 ${new Date(latest).toISOString()}` : "暂无部署记录",
+  };
+}
+
+async function handleProgress(request, env) {
+  const key = loginKey(request);
+  if (!key) return dynJson({ ok: false, error: "请先使用 GitHub 登入" }, 401);
+  const url = new URL(request.url);
+  const sinceRaw = url.searchParams.get("since") || "";
+  const sinceMs = Date.parse(sinceRaw);
+  const sha = url.searchParams.get("sha") || "";
+  if (Number.isNaN(sinceMs)) return dynJson({ ok: false, error: "since 参数非法" }, 400);
+  // 最多轮询 15 分钟，超时后前端停止
+  const timedOut = Date.now() - sinceMs > 15 * 60 * 1000;
+
+  let run = null;
+  const query = `/repos/${UPSTREAM}/actions/runs?per_page=20&created=%3E%3D${encodeURIComponent(new Date(sinceMs - 60000).toISOString())}`;
+  const rr = await gh(key, query);
+  if (!rr.ok || !rr.data || !Array.isArray(rr.data.workflow_runs)) {
+    return dynJson({ ok: false, error: `查询 CI 运行失败（${rr.status}）${apiMessage(rr)}` }, 502);
+  }
+  const runs = rr.data.workflow_runs.filter((x) => x.name === DEPLOY_WORKFLOW);
+  if (sha) run = runs.find((x) => x.head_sha === sha) || null;
+  if (!run) run = runs[0] || null;
+
+  const runInfo = run ? {
+    id: run.id,
+    status: run.status,
+    conclusion: run.conclusion || "",
+    sha: run.head_sha,
+    url: run.html_url,
+    created_at: run.created_at,
+  } : null;
+
+  const ciStatus = !run ? "pending" : run.status === "completed"
+    ? (run.conclusion === "success" ? "done" : "failed") : "running";
+
+  const deploy = ciStatus === "done" ? await cfDeployStatus(env, sinceMs) : { checked: false, status: "pending", detail: "等待 CI 完成" };
+  const deployStatus = deploy.checked
+    ? deploy.status
+    : (ciStatus === "done" ? "done" : "pending"); // 未配置凭据时以 CI 成功近似
+
+  let overall = "running";
+  if (ciStatus === "failed" || deploy.status === "failed") overall = "failed";
+  else if (ciStatus === "done" && deployStatus === "done") overall = "done";
+  if (timedOut) overall = overall === "done" ? "done" : "failed";
+
+  const statusOf = {
+    github_api: "done",
+    ci: ciStatus,
+    deploy: deployStatus,
+    refresh: overall === "done" ? "running" : "pending",
+  };
+  const stages = PROGRESS_STAGES.map((s) => ({ ...s, status: statusOf[s.key] }));
+  return dynJson({
+    ok: true,
+    status: overall,
+    stages,
+    run: runInfo,
+    deploy,
+    timed_out: timedOut,
+    should_refresh: overall === "done",
+    elapsed_ms: Date.now() - sinceMs,
+  });
+}
+
 // 缓存策略（对应 _headers 的路径级规则）
 function cacheFor(pathname) {
   if (pathname.startsWith("/assets/")) return "public, max-age=31536000, immutable";
@@ -562,6 +752,7 @@ export default {
     if (pathname === "/api/love" && request.method === "POST") return handleInteraction(request, env, "love");
     if (pathname === "/api/comment" && request.method === "POST") return handleInteraction(request, env, "comment");
     if (pathname === "/api/new-post" && request.method === "POST") return handleNewPost(request);
+    if (pathname === "/api/progress") return handleProgress(request, env);
     if (pathname.startsWith("/api/")) return dynJson({ ok: false, error: "未知接口" }, 404);
 
     // 1) /feed → /rss.xml（301）
@@ -574,9 +765,9 @@ export default {
     let res = await getAsset(env, request, origin, want);
     let status = res.status;
 
-    // 3) 未命中回退：/post/*、/new 走 SPA 外壳，其余走 404
+    // 3) 未命中回退：/post/*、/new、/me 走 SPA 外壳，其余走 404
     if (status === 404) {
-      if (pathname.startsWith("/post/") || pathname === "/new") {
+      if (pathname.startsWith("/post/") || pathname === "/new" || pathname === "/me") {
         res = await getAsset(env, request, origin, "/index.html");
         status = 200;
       } else {

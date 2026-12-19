@@ -1,12 +1,3 @@
----
-title: 在博客中加入 Live2D 看板娘：live2d-widget 实战
-date: 2026-10-31
-lang: zh-CN
-tags: [Live2D, 博客, 前端, 看板娘]
-summary: 介绍开源项目 live2d-widget 的功能、实现原理与多种部署方式，帮助你在博客中轻松加入会互动的 Live2D 看板娘。
-source_issue: https://github.com/diaoyunxi/blog/issues/15
----
-
 ## 背景
 
 Live2D 看板娘（也常被称为「动态壁纸娘」）是很多技术博客的标配装饰：页面角落漂浮一个 2D 动画角色，鼠标悬停、点击按钮时会有气泡提示和互动效果，给纯文字博客增添不少生气。

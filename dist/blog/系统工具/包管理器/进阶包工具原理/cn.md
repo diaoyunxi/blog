@@ -1,12 +1,3 @@
----
-title: 完整介绍 apt 的原理
-date: 2026-10-31
-lang: zh-CN
-tags: [Linux, 包管理器, apt, dpkg, Debian, Ubuntu, 依赖解析, 软件源]
-summary: 从定位分层、软件源、update、依赖解析、安装链路、dpkg 状态、pinning、签名信任、缓存清理到常见坑，完整梳理 apt install 一条命令背后的原理。
-source_issue: https://github.com/diaoyunxi/blog/issues/17
----
-
 # 完整介绍 apt 的原理
 
 在 Debian/Ubuntu 上执行 `sudo apt install nginx`，看似一步到位，背后其实是一条很长的链路：读取软件源配置 → 查本地包索引 → 做依赖求解 → 下载 `.deb` → 调 dpkg 解包 → 跑维护脚本与触发器 → 更新状态数据库。这篇文章把这条链路上的每一环拆开讲清楚。

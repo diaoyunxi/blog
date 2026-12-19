@@ -1,0 +1,18 @@
+{
+  "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
+  "title": "用 Transformer 生图会怎样？与生成文本的区别",
+  "date": "2026-12-19",
+  "lang": "zh-CN",
+  "tags": [
+    "Transformer",
+    "文生图",
+    "DiT",
+    "自回归",
+    "扩散模型",
+    "注意力机制"
+  ],
+  "summary": "对比 Transformer 用于文本生成与图像生成时的 token 化、位置编码、推理范式、规模算力等差异，并剖析自回归与扩散两条路线的取舍",
+  "source_issue": "https://github.com/diaoyunxi/blog/issues/30",
+  "cn": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/cn.md",
+  "en": null
+}

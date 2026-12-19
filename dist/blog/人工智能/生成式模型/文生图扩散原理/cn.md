@@ -1,12 +1,3 @@
----
-title: AI 文生图的扩散模型原理
-date: 2026-10-18
-lang: zh-CN
-tags: [扩散模型, 文生图, Stable Diffusion, DiT, Flux]
-summary: 系统讲解扩散模型前向加噪与反向去噪、Latent Diffusion、条件注入与主流模型路线
-source_issue: https://github.com/diaoyunxi/blog/issues/1
----
-
 # AI 文生图的扩散模型原理
 
 ## 背景

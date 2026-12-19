@@ -1149,3 +1149,101 @@ a.crumb__item { text-decoration: none; }
   .btn-new-post { padding: 0 9px; font-size: 0.74rem; }
   .new-post__title { font-size: 1.6rem; }
 }
+.auth-user__me { flex: none; color: var(--accent-text); text-decoration: none; font-size: 0.76rem; }
+
+/* ---------- 部署进度条（需求⑦） ---------- */
+.deploy-progress {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.deploy-progress[hidden], .deploy-progress__panel[hidden], .deploy-progress__refresh[hidden] { display: none; }
+.deploy-progress__toggle {
+  position: relative;
+  width: 46px; height: 46px;
+  display: grid; place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.deploy-progress__toggle:hover { transform: translateY(-1px); box-shadow: var(--shadow-lg); }
+.deploy-progress__toggle svg { width: 20px; height: 20px; }
+.deploy-progress__check { display: none; }
+.deploy-progress.is-done .deploy-progress__check { display: block; }
+.deploy-progress.is-done .deploy-progress__spinner,
+.deploy-progress.is-failed .deploy-progress__spinner { display: none; }
+.deploy-progress.is-failed .deploy-progress__toggle { color: var(--text-3); }
+.deploy-progress__spinner { animation: deploy-spin 1.2s linear infinite; }
+@keyframes deploy-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .deploy-progress__spinner { animation: none; } }
+.deploy-progress__badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 18px; height: 18px;
+  padding: 0 4px;
+  display: grid; place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.66rem; font-weight: 700;
+}
+.deploy-progress__badge:empty { display: none; }
+.deploy-progress__panel {
+  width: min(300px, calc(100vw - 48px));
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.deploy-progress__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.deploy-progress__eyebrow { font-size: 0.66rem; letter-spacing: 0.1em; font-weight: 700; color: var(--accent-text); }
+.deploy-progress__state { font-size: 0.72rem; color: var(--text-3); }
+.deploy-progress__title { font-family: var(--font-serif); font-size: 1rem; margin: var(--space-2) 0 var(--space-3); }
+.deploy-progress__stages { list-style: none; padding: 0; margin: 0 0 var(--space-3); display: flex; flex-direction: column; gap: 7px; }
+.deploy-progress__stage { display: flex; align-items: center; gap: 9px; font-size: 0.82rem; color: var(--text-3); }
+.deploy-progress__stage.is-done { color: var(--text); }
+.deploy-progress__stage.is-running { color: var(--accent-text); }
+.deploy-progress__stage.is-failed { color: var(--accent-text); font-weight: 600; }
+.deploy-progress__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex: none; }
+.deploy-progress__stage.is-done .deploy-progress__dot { background: var(--accent); }
+.deploy-progress__stage.is-running .deploy-progress__dot { background: var(--accent); animation: deploy-pulse 1.2s ease-in-out infinite; }
+.deploy-progress__stage.is-failed .deploy-progress__dot { background: var(--text-3); }
+@keyframes deploy-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+.deploy-progress__detail { color: var(--text-3); font-size: 0.74rem; line-height: 1.6; margin: 0; word-break: break-word; }
+.deploy-progress__refresh {
+  width: 100%; height: 34px; margin-top: var(--space-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--text-2);
+  font-size: 0.8rem; font-weight: 600; cursor: pointer;
+}
+
+/* ---------- 个人页（优化①） ---------- */
+.me-page { max-width: var(--maxw-read); margin: 0 auto; padding: var(--space-6) 0 var(--space-8); }
+.me-page__title { font-family: var(--font-serif); font-size: 2rem; margin: var(--space-5) 0 var(--space-2); }
+.me-page__sub { color: var(--text-2); font-size: 0.9rem; line-height: 1.7; margin: 0 0 var(--space-6); }
+.me-page__list { display: flex; flex-direction: column; gap: var(--space-3); }
+.me-page__item {
+  display: flex; align-items: baseline; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.me-page__kind { flex: none; font-size: 0.72rem; font-weight: 700; color: var(--accent-text); }
+.me-page__link { flex: 1; color: var(--text); font-size: 0.88rem; text-decoration: none; word-break: break-word; }
+.me-page__link:hover { color: var(--accent-text); }
+.me-page__time { flex: none; color: var(--text-3); font-size: 0.74rem; }
+.me-page__text { flex-basis: 100%; color: var(--text-2); font-size: 0.82rem; line-height: 1.6; margin: 4px 0 0; }
+.me-page__empty { color: var(--text-3); font-size: 0.88rem; }
+@media (max-width: 640px) {
+  .deploy-progress { right: var(--space-3); bottom: var(--space-3); }
+  .me-page__title { font-size: 1.6rem; }
+}

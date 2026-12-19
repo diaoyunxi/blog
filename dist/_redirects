@@ -5,6 +5,7 @@
 /feed  /rss.xml  301
 
 # 文章路径回退到 SPA 外壳（真实路径路由：/post/<slug>/）
-# 仅匹配 /post/* 与「请求新文章」页 /new，其余未匹配路径仍走 404.html
+# 仅匹配 /post/* 与「请求新文章」/new、「个人页」/me，其余未匹配路径仍走 404.html
 /post/*  /index.html  200
 /new    /index.html   200
+/me     /index.html   200

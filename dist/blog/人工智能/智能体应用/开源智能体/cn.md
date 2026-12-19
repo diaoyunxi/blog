@@ -1,12 +1,3 @@
----
-title: DeepSeek Harness（dsh）详解
-date: 2026-10-31
-lang: zh-CN
-tags: [DeepSeek, Agent, 智能体框架, 插件架构, 开源]
-summary: 介绍 DeepSeek AI 开源智能体框架 DeepSeek Harness（dsh）：它解决什么问题、架构原理、快速上手、配置与插件生态、安全与隐私、局限与选型建议。
-source_issue: https://github.com/diaoyunxi/blog/issues/20
----
-
 # DeepSeek Harness（dsh）详解
 
 DeepSeek Harness（简称 dsh）是 DeepSeek AI 官方推出的开源智能体（Agent）框架，MIT 许可，核心代码用 TypeScript 编写，底层由 Cordis 插件引擎驱动。它的设计哲学可以浓缩为一句话：**"模型是大脑，Harness 是身体"**——给定一个 LLM，dsh 提供一整套工具、沙箱、会话、UI、调度与扩展机制，让开发者能在配置层自由拼装自己的 Agent，而不必改动源码。

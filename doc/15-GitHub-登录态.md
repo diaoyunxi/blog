@@ -23,8 +23,9 @@
 |---|---|
 | `/auth` | 发起 OAuth，跳 GitHub 授权页 |
 | `/oauth` | GitHub 回调（OAuth App 的 Authorization callback URL 填 `https://<站点域名>/oauth`） |
-| `/api/me` | 返回 `{logged_in, email, scope}`，**绝不回传 key** |
+| `/api/me` | 返回 `{logged_in, email, login, scope}`，**绝不回传 key**；`login` 供个人页定位自己的归档 json |
 | `/api/love` / `/api/comment` / `/api/new-post` | 用登录态 key 调 GitHub API（见 16-互动与投稿.md） |
+| `/api/progress` | 用登录态 key 查 Actions run 判 CI 阶段（见 17-进度条与部署闭环.md） |
 | `/logout` | 清除临时 cookie 并回首页 |
 
 | Cookie | 内容 | 属性 |
