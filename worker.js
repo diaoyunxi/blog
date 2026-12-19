@@ -110,15 +110,29 @@ function oauthConfig(env) {
   };
 }
 
+function oauthConfigured(env) {
+  const cfg = oauthConfig(env);
+  return !!(cfg.clientId && cfg.clientSecret);
+}
+
 function callbackUri(origin) {
   return new URL("/oauth", origin).toString();
+}
+
+// 登录成功后统一写会话 cookie（OAuth 与 PAT 两条链路共用，绝不回传 key）
+function applySessionCookies(headers, token, email, login) {
+  [
+    setCookie(COOKIE_KEY, token, SESSION_MAX_AGE, true),
+    setCookie(COOKIE_EMAIL, email, SESSION_MAX_AGE, false),
+    setCookie(COOKIE_LOGIN, login || "", SESSION_MAX_AGE, false),
+  ].forEach((c) => headers.append("Set-Cookie", c));
 }
 
 // /auth：带 client_id 与一次性 state 跳到 GitHub 授权页
 function handleAuth(request, env) {
   const cfg = oauthConfig(env);
-  if (!cfg.clientId || !cfg.clientSecret) {
-    return dynText("GitHub OAuth 未配置：请在 Worker Secrets 中设置 GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET", 503, {
+  if (!oauthConfigured(env)) {
+    return dynText("GitHub OAuth 未配置：请在 Worker Secrets 中设置 GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET，或改用 PAT 登入", 503, {
       "Content-Type": "text/plain; charset=utf-8",
     });
   }
@@ -148,7 +162,7 @@ async function handleOAuth(request, env) {
     });
   }
   const cfg = oauthConfig(env);
-  if (!cfg.clientId || !cfg.clientSecret) {
+  if (!oauthConfigured(env)) {
     return dynText("GitHub OAuth 未配置", 503, { "Content-Type": "text/plain; charset=utf-8" });
   }
 
@@ -202,12 +216,8 @@ async function handleOAuth(request, env) {
   } catch (_) { /* gh 已收口，这里只做双保险 */ }
 
   const headers = dynHeaders({ Location: "/" });
-  [
-    setCookie(COOKIE_KEY, token, SESSION_MAX_AGE, true),
-    setCookie(COOKIE_EMAIL, picked.email, SESSION_MAX_AGE, false),
-    setCookie(COOKIE_LOGIN, login, SESSION_MAX_AGE, false),
-    clearCookie(COOKIE_STATE),
-  ].forEach((c) => headers.append("Set-Cookie", c));
+  applySessionCookies(headers, token, picked.email, login);
+  headers.append("Set-Cookie", clearCookie(COOKIE_STATE));
   return new Response(null, { status: 302, headers });
 }
 
@@ -232,6 +242,63 @@ async function handleMe(request, env) {
     login,
     scope: oauthConfig(env).scope,
   }, 200);
+}
+
+// /api/auth-config：登录弹窗打开时查询，决定「使用 OAuth」是否可点击
+function handleAuthConfig(env) {
+  return dynJson({
+    ok: true,
+    oauth_configured: oauthConfigured(env),
+    oauth_scope: oauthConfig(env).scope,
+    pat_enabled: true,
+  }, 200);
+}
+
+// /api/login：直接输入 GitHub Personal Access Token 登录（无需 OAuth App）
+// 口径与 OAuth 完全一致：不落服务端存储，token 只写 HttpOnly 临时 cookie。
+async function handlePatLogin(request) {
+  let payload;
+  try { payload = await request.json(); } catch (_) {
+    return dynJson({ ok: false, error: "请求体不是合法 JSON" }, 400);
+  }
+  const token = typeof (payload && payload.token) === "string" ? payload.token.trim() : "";
+  // 兼容 classic（ghp_/gho_/ghu_/ghs_/ghr_）、fine-grained（github_pat_）与其它长 token
+  if (!token || token.length > 256 || !/^(gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|[A-Za-z0-9_]{32,})$/.test(token)) {
+    return dynJson({ ok: false, error: "PAT 格式不合法" }, 400);
+  }
+
+  // 用 /user 校验 token 是否有效，同时拿到 login
+  const u = await gh(token, "/user");
+  if (!u.ok || !u.data || !u.data.login) {
+    const msg = u.status === 401 ? "PAT 无效或已过期" : `校验 PAT 失败（${u.status}）${apiMessage(u)}`;
+    return dynJson({ ok: false, error: msg }, u.status === 401 ? 401 : 502);
+  }
+  const login = safeLogin(u.data.login);
+
+  // 邮箱：优先 /user/emails 的已验证主邮箱；失败时退回 /user.email
+  let email = "";
+  const em = await gh(token, "/user/emails");
+  const emails = Array.isArray(em.data) ? em.data : [];
+  const picked = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
+  if (picked && picked.email) email = picked.email;
+  else if (typeof u.data.email === "string" && u.data.email) email = u.data.email;
+  if (!email) {
+    return dynJson({ ok: false, error: "无法读取已验证邮箱，PAT 需要 user:email 权限" }, 400);
+  }
+
+  // classic PAT 会返回 x-oauth-scopes；fine-grained PAT 不返回，此时不做判断
+  const scopes = u.scopes || [];
+  const canWrite = scopes.some((s) => s === "repo" || s === "public_repo");
+  const warning = scopes.length && !canWrite
+    ? "该 PAT 缺少 public_repo 权限，点赞 / 评论 / 请求新文章可能失败"
+    : "";
+
+  const headers = dynHeaders({ "Content-Type": "application/json; charset=utf-8" });
+  applySessionCookies(headers, token, email, login);
+  return new Response(JSON.stringify({
+    ok: true, email, login, warning,
+    note: warning ? "" : "登录态已写入浏览器临时 cookie",
+  }), { status: 200, headers });
 }
 
 // /logout：清掉临时 cookie
@@ -301,11 +368,13 @@ async function gh(token, path, opts) {
     const txt = await res.text();
     let data = null;
     try { data = txt ? JSON.parse(txt) : null; } catch (_) { data = txt; }
-    return { ok: res.ok, status: res.status, data };
+    const scopes = (res.headers.get("x-oauth-scopes") || "")
+      .split(",").map((s) => s.trim()).filter(Boolean);
+    return { ok: res.ok, status: res.status, data, scopes };
   } catch (e) {
     const msg = String((e && e.message) || e || "network error").slice(0, 200);
     console.log(`[worker] GitHub API 请求异常：${o.method || "GET"} ${path} — ${msg}`);
-    return { ok: false, status: 0, data: null, error: msg };
+    return { ok: false, status: 0, data: null, scopes: [], error: msg };
   }
 }
 
@@ -811,6 +880,8 @@ async function handleRequest(request, env, origin, pathname) {
     if (pathname === "/auth") return handleAuth(request, env);
     if (pathname === "/oauth") return handleOAuth(request, env);
     if (pathname === "/api/me") return handleMe(request, env);
+    if (pathname === "/api/auth-config") return handleAuthConfig(env);
+    if (pathname === "/api/login" && request.method === "POST") return handlePatLogin(request);
     if (pathname === "/logout") return handleLogout();
     if (pathname === "/api/love" && request.method === "POST") return handleInteraction(request, env, "love");
     if (pathname === "/api/comment" && request.method === "POST") return handleInteraction(request, env, "comment");

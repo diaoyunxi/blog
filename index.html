@@ -53,7 +53,7 @@
       <nav class="nav-actions" aria-label="主导航">
         <div class="auth-slot" id="auth-slot">
           <a class="btn-new-post" id="new-post-entry" href="/new" hidden>＋ 新文章</a>
-          <a class="btn-login" id="login-btn" href="/auth" data-no-spa>使用 GitHub 登入</a>
+          <button type="button" class="btn-login" id="login-btn">使用 GitHub 登入</button>
           <div class="auth-user" id="auth-user" hidden>
             <span class="auth-user__email" id="auth-email"></span>
             <a class="auth-user__me" href="/me" title="我的互动">我的</a>
@@ -104,6 +104,34 @@
         <a href="https://github.com/diaoyunxi/blog/blob/main/doc/14-隐私政策.md" target="_blank" rel="noopener">隐私政策</a>。
       </p>
       <button type="button" class="btn-primary" id="privacy-ack">知晓并继续</button>
+    </div>
+  </div>
+
+  <!-- 登录方式选择（OAuth / PAT） -->
+  <div class="privacy-overlay" id="login-overlay" hidden>
+    <div class="privacy-modal login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
+      <div class="privacy-modal__eyebrow">SIGN IN</div>
+      <h2 id="login-title">选择登录方式</h2>
+      <p id="login-desc">登录态仅保存在浏览器临时 cookie 中，不使用 JWT、不存 KV 或数据库。</p>
+      <div class="login-options">
+        <button type="button" class="login-option" id="oauth-option" disabled>
+          <span class="login-option__title" id="oauth-title">使用 GitHub OAuth 授权</span>
+          <span class="login-option__hint" id="oauth-hint">正在检查配置…</span>
+        </button>
+        <button type="button" class="login-option" id="pat-option">
+          <span class="login-option__title" id="pat-title">使用 Personal Access Token</span>
+          <span class="login-option__hint" id="pat-hint">直接填入 GitHub PAT，无需创建 OAuth App</span>
+        </button>
+      </div>
+      <form class="login-pat" id="login-pat" hidden>
+        <label for="pat-input" id="pat-label">GitHub Personal Access Token</label>
+        <input type="password" id="pat-input" autocomplete="off" autocapitalize="off" spellcheck="false"
+          placeholder="ghp_… 或 github_pat_…" />
+        <p class="login-pat__hint" id="pat-scope-hint">需要 user:email 与 public_repo 权限；令牌只用于本站 Worker 代你调用 GitHub API，并写入浏览器临时 cookie。</p>
+        <button type="submit" class="btn-primary" id="pat-submit">登入</button>
+        <p class="login-msg" id="login-msg" hidden></p>
+      </form>
+      <button type="button" class="login-close" id="login-close">取消</button>
     </div>
   </div>
 

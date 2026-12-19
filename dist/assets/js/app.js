@@ -80,6 +80,23 @@
         meLike: "点赞",
         meComment: "评论",
         guessNext: "猜你想看：",
+        loginTitle: "选择登录方式",
+        loginDesc: "登录态仅保存在浏览器临时 cookie 中，不使用 JWT、不存 KV 或数据库。",
+        loginOauth: "使用 GitHub OAuth 授权",
+        loginOauthChecking: "正在检查配置…",
+        loginOauthReady: "跳转到 GitHub 授权页完成登录",
+        loginOauthDisabled: "站点未配置 GitHub OAuth App，暂不可用",
+        loginOauthFailed: "无法检查登录配置，请重试",
+        loginPat: "使用 Personal Access Token",
+        loginPatHint: "直接填入 GitHub PAT，无需创建 OAuth App",
+        loginPatLabel: "GitHub Personal Access Token",
+        loginPatPlaceholder: "ghp_… 或 github_pat_…",
+        loginPatScopeHint: "需要 user:email 与 public_repo 权限；令牌只用于本站 Worker 代你调用 GitHub API，并写入浏览器临时 cookie。",
+        loginPatSubmit: "登入",
+        loginPatRequired: "请先填入 PAT",
+        loginSubmitting: "正在验证…",
+        loginFailed: "登入失败，请稍后重试",
+        loginCancel: "取消",
       },
       en: {
         heroEyebrow: "ISSUE-DRIVEN AI BILINGUAL BLOG",
@@ -147,6 +164,23 @@
         meLike: "Like",
         meComment: "Comment",
         guessNext: "You might also like:",
+        loginTitle: "Choose a sign-in method",
+        loginDesc: "Your session lives only in a temporary browser cookie — no JWT, no KV or database.",
+        loginOauth: "Authorize with GitHub OAuth",
+        loginOauthChecking: "Checking configuration…",
+        loginOauthReady: "Redirect to GitHub to finish sign-in",
+        loginOauthDisabled: "Site has no GitHub OAuth App configured",
+        loginOauthFailed: "Could not check sign-in configuration, try again",
+        loginPat: "Use a Personal Access Token",
+        loginPatHint: "Paste a GitHub PAT — no OAuth App needed",
+        loginPatLabel: "GitHub Personal Access Token",
+        loginPatPlaceholder: "ghp_… or github_pat_…",
+        loginPatScopeHint: "Requires user:email and public_repo. The token is used only by this site's Worker to call GitHub API on your behalf, then stored in a temporary browser cookie.",
+        loginPatSubmit: "Sign in",
+        loginPatRequired: "Enter a PAT first",
+        loginSubmitting: "Verifying…",
+        loginFailed: "Sign-in failed, please try again",
+        loginCancel: "Cancel",
       },
     },
   };
@@ -236,6 +270,7 @@
     });
     var sp = document.getElementById("search-input");
     if (sp) sp.placeholder = t("searchPlaceholder");
+    applyLoginI18n();
   }
   function setMeta(name, content) {
     var el = document.querySelector('meta[name="' + name + '"]');
@@ -1281,6 +1316,137 @@
       .catch(function () { /* 未配置登录态时保持「登入」按钮可见 */ });
   }
 
+  /* ---------- 登录方式选择（OAuth / PAT） ---------- */
+  function applyLoginI18n() {
+    var set = function (id, key) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = t(key);
+    };
+    set("login-title", "loginTitle");
+    set("login-desc", "loginDesc");
+    set("oauth-title", "loginOauth");
+    set("pat-title", "loginPat");
+    set("pat-hint", "loginPatHint");
+    set("pat-label", "loginPatLabel");
+    set("pat-scope-hint", "loginPatScopeHint");
+    set("pat-submit", "loginPatSubmit");
+    set("login-close", "loginCancel");
+    var input = document.getElementById("pat-input");
+    if (input) input.placeholder = t("loginPatPlaceholder");
+  }
+
+  function closeLoginModal() {
+    var overlay = document.getElementById("login-overlay");
+    if (!overlay) return;
+    overlay.hidden = true;
+    var form = document.getElementById("login-pat");
+    if (form) form.hidden = true;
+    var input = document.getElementById("pat-input");
+    if (input) input.value = "";
+    var msg = document.getElementById("login-msg");
+    if (msg) msg.hidden = true;
+    var patBtn = document.getElementById("pat-option");
+    if (patBtn) patBtn.classList.remove("is-active");
+  }
+
+  function openLoginModal() {
+    var overlay = document.getElementById("login-overlay");
+    var oauthBtn = document.getElementById("oauth-option");
+    var hint = document.getElementById("oauth-hint");
+    if (!overlay || !oauthBtn || !hint) return;
+    overlay.hidden = false;
+    applyLoginI18n();
+    // 打开时先验证 OAuth 配置，没配就保持灰色不可点击
+    oauthBtn.disabled = true;
+    hint.textContent = t("loginOauthChecking");
+    fetch("/api/auth-config", { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("config"); return r.json(); })
+      .then(function (d) {
+        var btn = document.getElementById("oauth-option");
+        var h = document.getElementById("oauth-hint");
+        if (!btn || !h) return;
+        btn.disabled = !d.oauth_configured;
+        h.textContent = d.oauth_configured ? t("loginOauthReady") : t("loginOauthDisabled");
+      })
+      .catch(function () {
+        var h = document.getElementById("oauth-hint");
+        if (h) h.textContent = t("loginOauthFailed");
+      });
+  }
+
+  function initLoginModal() {
+    var loginBtn = document.getElementById("login-btn");
+    var overlay = document.getElementById("login-overlay");
+    var oauthBtn = document.getElementById("oauth-option");
+    var patBtn = document.getElementById("pat-option");
+    var form = document.getElementById("login-pat");
+    if (!loginBtn || !overlay || !oauthBtn || !patBtn || !form) return;
+
+    loginBtn.addEventListener("click", openLoginModal);
+    oauthBtn.addEventListener("click", function () {
+      if (oauthBtn.disabled) return;
+      window.location.href = "/auth";
+    });
+    patBtn.addEventListener("click", function () {
+      form.hidden = false;
+      patBtn.classList.add("is-active");
+      var input = document.getElementById("pat-input");
+      if (input) input.focus();
+    });
+    document.getElementById("login-close").addEventListener("click", closeLoginModal);
+    overlay.addEventListener("click", function (e) {
+      if (e.target === overlay) closeLoginModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !overlay.hidden) closeLoginModal();
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var input = document.getElementById("pat-input");
+      var msg = document.getElementById("login-msg");
+      var submit = document.getElementById("pat-submit");
+      var token = (input.value || "").trim();
+      if (!token) {
+        msg.hidden = false;
+        msg.textContent = t("loginPatRequired");
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = t("loginSubmitting");
+      msg.hidden = true;
+      fetch("/api/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: token }),
+      })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            return { ok: r.ok, d: d };
+          });
+        })
+        .then(function (res) {
+          if (!res.ok || !res.d.ok) throw new Error(res.d.error || t("loginFailed"));
+          input.value = "";
+          if (res.d.warning) {
+            // 权限不足时让用户先看到提示，再刷新进入登录态
+            msg.hidden = false;
+            msg.textContent = res.d.warning;
+            setTimeout(function () { window.location.reload(); }, 1800);
+          } else {
+            window.location.reload();
+          }
+        })
+        .catch(function (err) {
+          msg.hidden = false;
+          msg.textContent = (err && err.message) || t("loginFailed");
+          submit.disabled = false;
+          submit.textContent = t("loginPatSubmit");
+        });
+    });
+  }
+
   /* ---------- 首次访问隐私确认（需求③） ---------- */
   var PRIVACY_ACK_KEY = "blog-privacy-ack-v1";
   function initPrivacy() {
@@ -1304,6 +1470,7 @@
     applyTheme();
     applyLang();
     initAuth();
+    initLoginModal();
     initPrivacy();
     initDeployProgress();
     restoreScrollFromHash();

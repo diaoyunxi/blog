@@ -1,22 +1,33 @@
-> [← 返回文档目录](../README.md) ｜ 对应需求②：右上角「使用 github 登入」→ worker.js 携 secret → 跳鉴权页 → /oauth 拿 email → 写临时 cookie。
+> [← 返回文档目录](../README.md) ｜ 对应需求②：右上角「使用 GitHub 登入」→ 弹窗选 OAuth / PAT 任一方式 → 写临时 cookie。
 
 ## GitHub 登录态与隐私合规
 
 ### 链路
 
 ```
-右上角「使用 GitHub 登入」(href=/auth)
-   → worker.js handleAuth：读 Worker Secret 的 client_id，生成一次性 state
-   → 302 https://github.com/login/oauth/authorize?...&scope=user:email public_repo&state=...
-   → 用户授权后 GitHub 回调 /oauth?code=...&state=...
-   → worker.js handleOAuth：校验 state → POST 换 access_token → GET /user/emails 取主邮箱
-        → GET /user 取 login（失败可降级，不阻断登录）
+右上角「使用 GitHub 登入」(button#login-btn)
+   → 打开登录方式弹窗 #login-overlay，同时 GET /api/auth-config
+        · 未配置 OAuth App → 「使用 GitHub OAuth 授权」灰色 disabled
+        · 已配置 → 可点击
+   ├── 方式一 OAuth（/auth）
+   │     → worker.js handleAuth：读 Worker Secret 的 client_id，生成一次性 state
+   │     → 302 https://github.com/login/oauth/authorize?...&scope=user:email public_repo&state=...
+   │     → 用户授权后 GitHub 回调 /oauth?code=...&state=...
+   │     → handleOAuth：校验 state → POST 换 access_token → GET /user/emails 取主邮箱
+   │          → GET /user 取 login（失败可降级，不阻断登录）
+   └── 方式二 PAT（POST /api/login）
+         → 弹窗内填入 Personal Access Token
+         → handlePatLogin：GET /user 校验 token 并取 login → GET /user/emails 取已验证邮箱
+              （emails 失败时回退 /user.email；都没有则 400 提示需要 user:email）
+         → classic PAT 从 x-oauth-scopes 判断缺 public_repo 时返回 warning
+   两条链路统一 applySessionCookies：
    → Set-Cookie: blog_key（HttpOnly，临时 key）+ blog_email（前端可读）+ blog_login（GitHub 用户名）
-   → 302 回 /
+   → OAuth 为 302 回 /；PAT 为 200 JSON，前端刷新页面进入登录态
 ```
 
 前端 `initAuth()` 调 `/api/me` 判断是否登录并展示邮箱与「退出」；`/logout` 清 cookie。
-登录/登出链接带 `data-no-spa`，前端的站内链接拦截器会放行顶层跳转。
+登出链接带 `data-no-spa`，前端的站内链接拦截器会放行顶层跳转；OAuth 选项由 JS 设置
+`window.location.href = "/auth"` 顶层跳转。
 
 ### 端点与 Cookie
 
@@ -24,6 +35,8 @@
 |---|---|
 | `/auth` | 发起 OAuth，跳 GitHub 授权页 |
 | `/oauth` | GitHub 回调（OAuth App 的 Authorization callback URL 填 `https://<站点域名>/oauth`） |
+| `/api/auth-config` | 返回 `{oauth_configured, oauth_scope, pat_enabled}`，登录弹窗据此禁用 OAuth 选项 |
+| `/api/login` | POST `{token}` 用 PAT 登录：校验 `/user`、取邮箱与 login、写 cookie；响应**不回传 token** |
 | `/api/me` | 返回 `{logged_in, email, login, scope}`，**绝不回传 key**；`login` 供个人页定位自己的归档 json |
 | `/api/love` / `/api/comment` / `/api/new-post` | 用登录态 key 调 GitHub API（见 16-互动与投稿.md） |
 | `/api/progress` | 用登录态 key 查 Actions run 判 CI 阶段（见 17-进度条与部署闭环.md） |
@@ -31,7 +44,7 @@
 
 | Cookie | 内容 | 属性 |
 |---|---|---|
-| `blog_key` | GitHub OAuth access_token（临时登录态 key） | HttpOnly / Secure / SameSite=Lax / 8h |
+| `blog_key` | GitHub OAuth access_token 或 PAT（临时登录态 key） | HttpOnly / Secure / SameSite=Lax / 8h |
 | `blog_email` | 已验证主邮箱 | Secure / SameSite=Lax / 8h |
 | `blog_login` | GitHub 登录名，供 `/api/me` 与个人页使用 | Secure / SameSite=Lax / 8h |
 | `blog_oauth_state` | 一次性 CSRF state | HttpOnly / Secure / SameSite=Lax / 10min，回调后清除 |
@@ -46,6 +59,13 @@
 直接从 cookie 读取该 key 调用 GitHub API，不需要再落盘会话。
 
 ### 配置
+
+**PAT 方式无需任何站点配置**：在 GitHub → Settings → Developer settings →
+Personal access tokens 生成 classic PAT（勾 `user:email` 与 `public_repo`）或
+fine-grained PAT（至少给邮箱读取与对应仓库的写权限），在登录弹窗填入即可。
+`public_repo` 用于点赞 / 评论 / 请求新文章所需的 fork、写 fork、创建 Issue、开 PR。
+
+**OAuth 方式（可选，站点管理员配置）**：
 
 1. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App：
    - Homepage URL：`https://blog.diaoyunxi3878.workers.dev/`
@@ -63,8 +83,10 @@ npx wrangler secret put GITHUB_CLIENT_SECRET
 （需求④⑤⑥ 的 fork 仓库、写 fork、创建 Issue、开 PR 都需要 `public_repo`）。
 从旧 `user:email` scope 授权过的账号需**退出后重新登入**才会带上新权限。
 
-3. `wrangler.toml` 的 `[assets].run_worker_first` 已登记 `/auth`、`/oauth`、`/logout`、`/api/*`；
-   未配置两个 Secret 时 `/auth` 返回 503 提示，`/api/me` 正常返回未登录，站点其余功能不受影响。
+3. `wrangler.toml` 的 `[assets].run_worker_first` 已登记 `/auth`、`/oauth`、`/logout`、`/api/*`，
+   因此 `/api/auth-config` 与 `/api/login` 自动走 Worker，无需改配置；
+   未配置两个 Secret 时登录弹窗里 OAuth 选项灰色不可点击、`/auth` 返回 503 提示，
+   PAT 登录与站点其余功能不受影响。
 
 ### 隐私合规（需求③）
 
@@ -76,6 +98,8 @@ npx wrangler secret put GITHUB_CLIENT_SECRET
 ### 安全边界
 
 - `state` 用一次性 HttpOnly cookie 校验，不依赖 KV/JWT；
-- `blog_key` 是 OAuth token 且存于 cookie，属原设计明确接受的取舍（「虽然很不安全」）：
-  已用 HttpOnly、Secure、SameSite=Lax、短时效、最小 scope 收敛风险；
+- `blog_key` 是 OAuth token 或 PAT 且存于 cookie，属原设计明确接受的取舍（「虽然很不安全」）：
+  已用 HttpOnly、Secure、SameSite=Lax、短时效、最小 scope 收敛风险；PAT 只在提交时经过
+  `/api/login`，不写日志、不落服务端存储，前端输入框关闭/刷新即清空；
+  用 PAT 登录建议单独生成只含 `user:email` + `public_repo` 的令牌，不用全权限 PAT；
 - 若将来引入 XSS 风险较高的第三方脚本，应改用服务端会话或短期签名令牌，不要把 token 放浏览器 cookie。

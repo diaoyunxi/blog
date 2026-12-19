@@ -95,13 +95,23 @@ jobs:
         run: |
           set -euo pipefail
           URL="https://blog.diaoyunxi3878.workers.dev"
-          for path in / /posts.json; do
-            code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" \
-              -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
-              "$URL$path")
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          for path in / /posts.json /api/auth-config; do
+            code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" -A "$UA" "$URL$path")
             echo "站点自检 $path -> HTTP $code, $(wc -c < /tmp/site-check.out) bytes"
             [ "$code" = "200" ] || { echo "::error::站点自检 $path 返回 $code"; exit 1; }
           done
+          python3 -c "
+          import json
+          d = json.load(open('/tmp/site-check.out'))
+          assert d.get('pat_enabled') is True
+          print('登录方式：oauth_configured=%s, pat_enabled=%s' % (d.get('oauth_configured'), d.get('pat_enabled')))
+          "
+          # PAT 端点确实部署：非法 token 应被 Worker 收口为 400，而不是 404/1101
+          code=$(curl -sS -m 20 -o /tmp/login-check.out -w "%{http_code}" -A "$UA" \
+            -X POST -H "Content-Type: application/json" -d '{"token":""}' "$URL/api/login")
+          echo "站点自检 POST /api/login（空 token）-> HTTP $code"
+          [ "$code" = "400" ] || { echo "::error::/api/login 自检返回 $code"; exit 1; }
 
       # 无论成功/失败/跳过都收口，保证日志里一定有 ci 的终态供轮询判定
       - name: 上报阶段：CI 终态

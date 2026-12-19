@@ -31,7 +31,9 @@
  ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
  ├── GET /blog/<slug>/meta.json → 该文章的元数据（优化③，构建生成）
  ├── GET /interactions/users/<login>.json → 该用户的互动归档（优化①）
- ├── GET /auth /oauth /logout → Worker：GitHub 登录态（见 15-GitHub-登录态.md）
+ ├── GET /auth /oauth /logout → Worker：GitHub OAuth 登录态
+ ├── GET /api/auth-config     → Worker：登录方式可用性（OAuth 是否配置）
+ ├── POST /api/login          → Worker：PAT 直接登录（校验并写 cookie）（见 15-GitHub-登录态.md）
  ├── GET /api/me              → Worker：当前登录态（不含 key）
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
@@ -46,7 +48,7 @@
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由
   `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
 - **树形导航栏**：首页主导航与文章页左侧栏共用同一个组件，按「根节点 → 分类 → 年份 → 文章」分组，每层带文章数徽标，文章行展示日期、标签与阅读时长；支持「全部展开 / 全部折叠」与当前文章高亮。配色全部沿用主题变量，图片只描述形状。
 
 ### 构建
@@ -103,7 +105,8 @@ Workers 的计费单位是「**Worker 脚本被调用的次数**」，不是 HTT
 
 **已上线的动态路径**：`/auth`、`/oauth`、`/logout`、`/api/*` 已登记在
 `wrangler.toml` 的 `[assets].run_worker_first`，由 `worker.js` 顶部「扩展点」分派
-（`/api/me` 登录态，`/api/love`、`/api/comment`、`/api/new-post` 互动与投稿，
+（`/api/me` 登录态，`/api/auth-config` 登录方式可用性，`/api/login` PAT 登录，
+`/api/love`、`/api/comment`、`/api/new-post` 互动与投稿，
 `/api/progress` 进度条轮询）。`/new`、`/me`、`/post/*` 未命中资产时由资产层的
 `single-page-application` 直接回 `index.html`，无需进 Worker（Worker 内另有 ASSETS binding 兜底）。
 GitHub 登录态链路见 [15-GitHub-登录态.md](15-GitHub-登录态.md)，

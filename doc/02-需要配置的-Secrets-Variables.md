@@ -20,16 +20,17 @@
 | `CLOUDFLARE_API_TOKEN` | Secrets | 部署用 | Cloudflare API Token（需 **Workers Scripts 编辑**权限，不是 Pages 权限） |
 | `CLOUDFLARE_ACCOUNT_ID` | Secrets | 部署用 | Cloudflare Account ID |
 | `SITE_URL` | Variables | 推荐 | RSS / sitemap 根地址；当前 `https://blog.diaoyunxi3878.workers.dev`，绑定自定义域名后改之 |
-| `GITHUB_CLIENT_ID` | Worker Secret | 登录用 | GitHub OAuth App 的 Client ID，配在 Cloudflare Worker 上 |
-| `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用 | GitHub OAuth App 的 Client Secret，配在 Cloudflare Worker 上 |
+| `GITHUB_CLIENT_ID` | Worker Secret | 登录用（OAuth 可选） | GitHub OAuth App 的 Client ID；不配则登录弹窗里 OAuth 灰显，仍可用 PAT 登录 |
+| `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用（OAuth 可选） | GitHub OAuth App 的 Client Secret；同上 |
 | `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
 | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Worker Secret / Variable | 进度条用 | Worker 侧代查部署状态；或 `CLOUDFLARE_GLOBAL_API_KEY` + `CLOUDFLARE_EMAIL` |
 | `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 查部署用，默认 `blog` |
 
 > 前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 属于
 > **Cloudflare Worker Secrets**，用 `npx wrangler secret put <名称>` 或在 Cloudflare 控制台配置，
-> 不写进仓库、也不放在 Actions 里。OAuth App 的回调地址与登录链路见
-> [15-GitHub-登录态.md](15-GitHub-登录态.md)。
+> 不写进仓库、也不放在 Actions 里。这两个 Secret 只影响 OAuth 方式：
+> 未配置时登录弹窗里 OAuth 选项灰色不可点击，可直接用 PAT 登录，无需创建 OAuth App。
+> OAuth App 的回调地址与两种登录链路见 [15-GitHub-登录态.md](15-GitHub-登录态.md)。
 >
 > 同名的 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 在 **Actions** 里用于 `wrangler deploy`，
 > 在 **Worker** 里用于进度条查部署状态。Worker 侧无需手动配置：

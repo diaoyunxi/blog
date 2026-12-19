@@ -42,7 +42,7 @@ assets/
 build.mjs                  # 构建脚本：扫描 blog/ → posts.json / rss.xml / sitemap.xml → dist/
                            #   + 抽 front matter 为 meta.json（优化③）+ 算标签距离 similarity.json
 package.json               # npm run build
-worker.js                  # Worker 动态入口：GitHub 登录态（/auth /oauth /api/me /logout）+ 资产兜底
+worker.js                  # Worker 动态入口：登录态（OAuth / PAT）、互动与进度条 API + 资产兜底
 wrangler.toml              # Workers + Static Assets 配置（[assets] + run_worker_first 动态路径）
 _headers / _redirects      # 静态资产响应头与重定向（Workers 原生支持）
 ```
@@ -216,10 +216,18 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 
 ## GitHub 登录态与隐私合规
 
-右上角「使用 GitHub 登入」走标准 OAuth：`/auth` 携 Worker Secret 中的 `GITHUB_CLIENT_ID`
-跳 GitHub 授权页 → `/oauth` 回调换 token 并读取主邮箱与 login → 写三个临时 cookie
-（`blog_key` HttpOnly 存临时登录态 key、`blog_email` 前端可读、`blog_login` 存 GitHub 用户名），**不用 JWT、不存 KV**。
-前端用 `/api/me` 显示登录态，`/logout` 清除全部。一次性 `blog_oauth_state` cookie 做防 CSRF 校验。
+右上角「使用 GitHub 登入」点击后弹出**登录方式选择**，两种任选其一：
+
+1. **GitHub OAuth**：`/auth` 携 Worker Secret 中的 `GITHUB_CLIENT_ID` 跳授权页 → `/oauth`
+   回调换 token 并读取主邮箱与 login。弹窗打开时先调 `/api/auth-config` 检查配置，
+   **未配置 OAuth App 时该选项灰色不可点击**。
+2. **Personal Access Token（PAT）**：直接填入 GitHub PAT → `POST /api/login`，Worker 用
+   `/user` 与 `/user/emails` 校验并取 login/邮箱，**不需要创建 OAuth App**。
+   classic PAT 建议勾 `user:email` + `public_repo`；缺 `public_repo` 时提示写操作可能失败。
+
+两条链路最终都写同样的三个临时 cookie（`blog_key` HttpOnly 存登录态 key、
+`blog_email` 前端可读、`blog_login` 存 GitHub 用户名），**不用 JWT、不存 KV**。
+前端用 `/api/me` 显示登录态，`/logout` 清除全部。一次性 `blog_oauth_state` cookie 做 OAuth 的 CSRF 校验。
 `blog_login` 让刷新页面时 `/api/me` 不再打 GitHub API，避免外部抖动引发 Worker 异常。
 
 页脚挂仓库中的 [doc/14-隐私政策.md](doc/14-隐私政策.md)；首次访问弹窗确认后才写入
@@ -348,7 +356,9 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
  ├── GET /blog/<slug>/meta.json → 该文章的元数据（优化③，构建生成）
  ├── GET /interactions/users/<login>.json → 该用户的互动归档（优化①）
- ├── GET /auth /oauth /logout → Worker：GitHub 登录态
+ ├── GET /auth /oauth /logout → Worker：GitHub OAuth 登录态
+ ├── GET /api/auth-config     → Worker：登录方式可用性（OAuth 是否配置）
+ ├── POST /api/login          → Worker：PAT 直接登录（校验并写 cookie）
  ├── GET /api/me              → Worker：当前登录态（不含 key）
  ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
  ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
@@ -362,7 +372,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`，不再写 200 rewrite）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看。
 
 ### 构建
 
