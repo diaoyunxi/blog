@@ -217,9 +217,10 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 ## GitHub 登录态与隐私合规
 
 右上角「使用 GitHub 登入」走标准 OAuth：`/auth` 携 Worker Secret 中的 `GITHUB_CLIENT_ID`
-跳 GitHub 授权页 → `/oauth` 回调换 token 并读取主邮箱 → 写两个临时 cookie
-（`blog_key` HttpOnly 存临时登录态 key、`blog_email` 前端可读），**不用 JWT、不存 KV**。
-前端用 `/api/me` 显示登录态，`/logout` 清除。一次性 `blog_oauth_state` cookie 做防 CSRF 校验。
+跳 GitHub 授权页 → `/oauth` 回调换 token 并读取主邮箱与 login → 写三个临时 cookie
+（`blog_key` HttpOnly 存临时登录态 key、`blog_email` 前端可读、`blog_login` 存 GitHub 用户名），**不用 JWT、不存 KV**。
+前端用 `/api/me` 显示登录态，`/logout` 清除全部。一次性 `blog_oauth_state` cookie 做防 CSRF 校验。
+`blog_login` 让刷新页面时 `/api/me` 不再打 GitHub API，避免外部抖动引发 Worker 异常。
 
 页脚挂仓库中的 [doc/14-隐私政策.md](doc/14-隐私政策.md)；首次访问弹窗确认后才写入
 `localStorage`，明确告知会公开 email 地址、公开点赞/评论等站内活动记录。
@@ -268,6 +269,20 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 `1 - |A∩B| / |A∪B|`，**只与其它文章算、明确跳过自己**，全量矩阵落在 `dist/similarity.json`；
 前端按需加载一次并取前 2 个，运行时不再做遍历计算。无共享标签时距离为 1，
 用分类路径重合度等做稳定次序兜底。详见 [doc/19-猜你想看.md](doc/19-猜你想看.md)。
+
+## 异常兜底（防 Error 1101）
+
+Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出未捕获异常时平台返回的整页错误，
+常见于 GitHub / Cloudflare API subrequest 超时抖动。`worker.js` 有两道收口，保证只返回正常响应：
+
+- `gh()` 把 `fetch` 与响应读取包进 try/catch，网络异常转 `{ok:false, status:0}` 结构化失败，
+  各端点据此返回 502 / 降级结果，绝不冒泡；
+- `export default.fetch` 整体 try/catch：`/api/*`、`/auth`、`/oauth`、`/logout` 返回 502 JSON，
+  页面与静态请求尽量退回 SPA 外壳（都不行才纯文本 502），并记录 `console.error`。
+
+此外 `/api/progress` 的 `since` 夹到合理时间范围防 `RangeError`；
+`/api/me` 优先读 `blog_login` cookie，刷新页面零外部请求。前端 `initAuth`、`pollProgress` 对失败均有容错与重试。
+回归用例见 `test_worker_1101.mjs`（模拟 GitHub 抖动、资产层异常、极端 since）。
 
 ## 安全提示（重要）
 

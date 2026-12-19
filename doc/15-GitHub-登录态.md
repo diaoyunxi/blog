@@ -10,7 +10,8 @@
    → 302 https://github.com/login/oauth/authorize?...&scope=user:email public_repo&state=...
    → 用户授权后 GitHub 回调 /oauth?code=...&state=...
    → worker.js handleOAuth：校验 state → POST 换 access_token → GET /user/emails 取主邮箱
-   → Set-Cookie: blog_key（HttpOnly，临时 key）+ blog_email（前端可读）
+        → GET /user 取 login（失败可降级，不阻断登录）
+   → Set-Cookie: blog_key（HttpOnly，临时 key）+ blog_email（前端可读）+ blog_login（GitHub 用户名）
    → 302 回 /
 ```
 
@@ -32,7 +33,12 @@
 |---|---|---|
 | `blog_key` | GitHub OAuth access_token（临时登录态 key） | HttpOnly / Secure / SameSite=Lax / 8h |
 | `blog_email` | 已验证主邮箱 | Secure / SameSite=Lax / 8h |
+| `blog_login` | GitHub 登录名，供 `/api/me` 与个人页使用 | Secure / SameSite=Lax / 8h |
 | `blog_oauth_state` | 一次性 CSRF state | HttpOnly / Secure / SameSite=Lax / 10min，回调后清除 |
+
+`blog_login` 在登录时一次性写入：`/api/me` 优先读它，**刷新页面不再打 GitHub API**；
+旧会话没有该 cookie 时才回退查一次 `/user`（失败降级为空 login，不影响登录态）。
+这是「刷新页面偶发 Error 1101」的根治措施之一，见 [README 异常兜底](../README.md)。
 
 按原设计：**不用 JWT、不存 KV 或任何服务端存储**；会话只在浏览器 cookie 中。
 `worker.js` 导出 `loginKey(request)`，点赞 / 评论 / 新文章（需求④⑤⑥，见

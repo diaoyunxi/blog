@@ -40,6 +40,7 @@ const GITHUB_EMAILS_URL = `${API_ROOT}/user/emails`;
 
 const COOKIE_KEY = "blog_key";           // 临时登录态 key（GitHub OAuth access_token）
 const COOKIE_EMAIL = "blog_email";       // 前端可读，用于展示登录态
+const COOKIE_LOGIN = "blog_login";       // 登录时写入的 GitHub login，避免每次刷新都查 API
 const COOKIE_STATE = "blog_oauth_state"; // 一次性 state，防 CSRF
 const SESSION_MAX_AGE = 60 * 60 * 8;     // 临时 cookie：8 小时
 const STATE_MAX_AGE = 600;               // state 有效期：10 分钟
@@ -192,10 +193,19 @@ async function handleOAuth(request, env) {
     });
   }
 
+  // 登录时一次性取 login 写进 cookie：之后每次刷新 /api/me 不再打 GitHub API，
+  // 消除「刷新页面才偶发 1101」的外部依赖（取不到时降级为空，不影响登录）。
+  let login = "";
+  try {
+    const u = await gh(token, "/user");
+    if (u.ok && u.data) login = safeLogin(u.data.login || "");
+  } catch (_) { /* gh 已收口，这里只做双保险 */ }
+
   const headers = dynHeaders({ Location: "/" });
   [
     setCookie(COOKIE_KEY, token, SESSION_MAX_AGE, true),
     setCookie(COOKIE_EMAIL, picked.email, SESSION_MAX_AGE, false),
+    setCookie(COOKIE_LOGIN, login, SESSION_MAX_AGE, false),
     clearCookie(COOKIE_STATE),
   ].forEach((c) => headers.append("Set-Cookie", c));
   return new Response(null, { status: 302, headers });
@@ -206,10 +216,15 @@ async function handleMe(request, env) {
   const cookies = parseCookies(request.headers.get("Cookie"));
   const key = loginKey(request);
   const loggedIn = !!(key && cookies[COOKIE_EMAIL]);
-  let login = "";
-  if (key) {
-    const u = await gh(key, "/user");
-    if (u.ok && u.data) login = safeLogin(u.data.login || "");
+  // 优先用登录时写入的 cookie，刷新页面零外部请求；旧会话（无该 cookie）才回退查一次
+  let login = safeLogin(cookies[COOKIE_LOGIN] || "");
+  if (key && !login) {
+    try {
+      const u = await gh(key, "/user");
+      if (u.ok && u.data) login = safeLogin(u.data.login || "");
+    } catch (e) {
+      console.log(`[worker] /api/me 取 login 失败：${(e && e.message) || e}`);
+    }
   }
   return dynJson({
     logged_in: loggedIn,
@@ -224,6 +239,7 @@ function handleLogout() {
   const res = new Response(null, { status: 302, headers: dynHeaders({ Location: "/" }) });
   res.headers.append("Set-Cookie", clearCookie(COOKIE_KEY));
   res.headers.append("Set-Cookie", clearCookie(COOKIE_EMAIL));
+  res.headers.append("Set-Cookie", clearCookie(COOKIE_LOGIN));
   res.headers.append("Set-Cookie", clearCookie(COOKIE_STATE));
   return res;
 }
@@ -265,24 +281,32 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// 统一 GitHub REST 调用；token 为空时用于只读公开仓库
+// 统一 GitHub REST 调用；token 为空时用于只读公开仓库。
+// 注意：subrequest 失败/超时会抛异常，必须在这里收口成结构化失败返回，
+// 否则异常冒泡出 fetch handler → Cloudflare Error 1101（Worker threw exception）。
 async function gh(token, path, opts) {
   const o = opts || {};
-  const res = await fetch(API_ROOT + path, {
-    method: o.method || "GET",
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": UA,
-      ...(o.body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: o.body ? JSON.stringify(o.body) : undefined,
-  });
-  const txt = await res.text();
-  let data = null;
-  try { data = txt ? JSON.parse(txt) : null; } catch (_) { data = txt; }
-  return { ok: res.ok, status: res.status, data };
+  try {
+    const res = await fetch(API_ROOT + path, {
+      method: o.method || "GET",
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": UA,
+        ...(o.body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: o.body ? JSON.stringify(o.body) : undefined,
+    });
+    const txt = await res.text();
+    let data = null;
+    try { data = txt ? JSON.parse(txt) : null; } catch (_) { data = txt; }
+    return { ok: res.ok, status: res.status, data };
+  } catch (e) {
+    const msg = String((e && e.message) || e || "network error").slice(0, 200);
+    console.log(`[worker] GitHub API 请求异常：${o.method || "GET"} ${path} — ${msg}`);
+    return { ok: false, status: 0, data: null, error: msg };
+  }
 }
 
 function ghPath(p) {
@@ -667,11 +691,14 @@ async function handleProgress(request, env) {
   if (!key) return dynJson({ ok: false, error: "请先使用 GitHub 登入" }, 401);
   const url = new URL(request.url);
   const sinceRaw = url.searchParams.get("since") || "";
-  const sinceMs = Date.parse(sinceRaw);
+  const parsedSince = Date.parse(sinceRaw);
   const sha = url.searchParams.get("sha") || "";
-  if (Number.isNaN(sinceMs)) return dynJson({ ok: false, error: "since 参数非法" }, 400);
+  if (!Number.isFinite(parsedSince)) return dynJson({ ok: false, error: "since 参数非法" }, 400);
+  // 夹到合理范围：既防 new Date() 越界抛 RangeError（会变成 1101），也避免查过久的历史 run
+  const now = Date.now();
+  const sinceMs = Math.min(Math.max(parsedSince, now - 24 * 60 * 60 * 1000), now + 60 * 1000);
   // 最多轮询 15 分钟，超时后前端停止
-  const timedOut = Date.now() - sinceMs > 15 * 60 * 1000;
+  const timedOut = now - sinceMs > 15 * 60 * 1000;
 
   let run = null;
   const query = `/repos/${UPSTREAM}/actions/runs?per_page=20&created=%3E%3D${encodeURIComponent(new Date(sinceMs - 60000).toISOString())}`;
@@ -743,6 +770,36 @@ export default {
     const origin = url.origin;
     const pathname = url.pathname;
 
+    // 最后一道防线：任何未预期的异常都在这里收口成正常响应。
+    // 一旦异常冒泡出 fetch handler，Cloudflare 会直接返回 Error 1101（Worker threw exception）。
+    try {
+      return await handleRequest(request, env, origin, pathname);
+    } catch (e) {
+      console.error(`[worker] 未捕获异常 ${pathname}：${(e && e.stack) || e}`);
+      const isApi = pathname.startsWith("/api/") ||
+        ["/auth", "/oauth", "/logout"].includes(pathname);
+      if (isApi) {
+        return dynJson({ ok: false, error: "服务暂时不可用，请稍后重试" }, 502);
+      }
+      // 静态/页面请求尽量退回 SPA 外壳，避免整页 1101
+      try {
+        const fallback = await getAsset(env, request, origin, "/index.html");
+        const headers = new Headers(fallback.headers);
+        for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
+        headers.set("Content-Type", "text/html; charset=utf-8");
+        return new Response(fallback.body, { status: 200, headers });
+      } catch (_) { /* 资产层也不可用时走纯文本 502 */ }
+      return new Response("Service temporarily unavailable", {
+        status: 502,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
+  },
+};
+
+// 实际请求处理（被 fetch 的兜底 try/catch 包裹）
+async function handleRequest(request, env, origin, pathname) {
+
     // ---- 扩展点：动态接口在这里分派 ----
     // 别忘了把路径登记进 wrangler.toml 的 [assets].run_worker_first 数组。
     if (pathname === "/auth") return handleAuth(request, env);
@@ -783,5 +840,4 @@ export default {
     if (cache) headers.set("Cache-Control", cache);
 
     return new Response(res.body, { status, headers });
-  },
-};
+}
