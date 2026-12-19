@@ -1,17 +1,14 @@
 /*
- * worker.js — Cloudflare Workers 入口（Static Assets + GitHub 登录态）
+ * worker.js — Cloudflare Workers 入口（Static Assets + GitHub 登录态 + 互动写入）
  * 何时会执行到这里（其余请求由资产层直出，0 调用、0 费用）：
  *   1. wrangler.toml 的 [assets].run_worker_first 列出的动态路径
- *      （/auth、/oauth、/logout、/api/*，含本次加入的 GitHub 登录态）
+ *      （/auth、/oauth、/logout、/api/*）
  *   2. 未命中任何静态资产、且未被 _redirects / not_found_handling 接住的请求
  *
- * 静态资产的常规工作已交给资产层原生能力：
- *   _headers（安全头 + 缓存）、_redirects（/feed 301、/post/* → index.html 200）、
- *   not_found_handling = "404-page"。
- * 下面这些分支是动态路径的兜底，保证即使经由 Worker 返回，行为也与 Pages 一致。
- *
- * 👉 后续加功能：在 wrangler.toml 的 run_worker_first 数组里登记路径，
- *    然后在本文件的 fetch() 顶部「扩展点」按 pathname 分派即可。
+ * 动态接口分两组：
+ *   - GitHub 登录态：/auth /oauth /api/me /logout（需求②）
+ *   - 互动与投稿：/api/love /api/comment /api/new-post（需求④⑤⑥，
+ *     共用「临时登录态 key → GitHub API → fork → 写互动 json → 同步 PR」链路）
  */
 
 // 安全头（与 _headers 的 /* 规则一致；动态响应补一份，静态资产由资产层注入）
@@ -28,6 +25,9 @@ const SECURITY_HEADERS = {
     "connect-src 'self' https://api.github.com; frame-ancestors 'none'",
 };
 
+const UA = "diaoyunxi-blog";
+const API_ROOT = "https://api.github.com";
+
 /* ============================================================
    GitHub 登录态（需求②）
    链路：/auth → GitHub 授权页 → /oauth 回调 → 写临时 cookie → 回首页
@@ -36,14 +36,13 @@ const SECURITY_HEADERS = {
    ============================================================ */
 const OAUTH_AUTHORIZE = "https://github.com/login/oauth/authorize";
 const OAUTH_TOKEN_URL = "https://github.com/login/oauth/access_token";
-const GITHUB_EMAILS_URL = "https://api.github.com/user/emails";
-const UA = "diaoyunxi-blog";
+const GITHUB_EMAILS_URL = `${API_ROOT}/user/emails`;
 
-const COOKIE_KEY = "blog_key";        // 临时登录态 key（GitHub OAuth access_token）
-const COOKIE_EMAIL = "blog_email";    // 前端可读，用于展示登录态
+const COOKIE_KEY = "blog_key";           // 临时登录态 key（GitHub OAuth access_token）
+const COOKIE_EMAIL = "blog_email";       // 前端可读，用于展示登录态
 const COOKIE_STATE = "blog_oauth_state"; // 一次性 state，防 CSRF
-const SESSION_MAX_AGE = 60 * 60 * 8; // 临时 cookie：8 小时
-const STATE_MAX_AGE = 600;            // state 有效期：10 分钟
+const SESSION_MAX_AGE = 60 * 60 * 8;     // 临时 cookie：8 小时
+const STATE_MAX_AGE = 600;               // state 有效期：10 分钟
 
 function cookieBase(maxAge) {
   return `Path=/; Max-Age=${maxAge}; Secure; SameSite=Lax`;
@@ -106,7 +105,7 @@ function oauthConfig(env) {
   return {
     clientId: env.GITHUB_CLIENT_ID || "",
     clientSecret: env.GITHUB_CLIENT_SECRET || "",
-    scope: env.GITHUB_OAUTH_SCOPE || "user:email",
+    scope: env.GITHUB_OAUTH_SCOPE || "user:email public_repo",
   };
 }
 
@@ -222,9 +221,317 @@ function handleLogout() {
   return res;
 }
 
-// 读取临时登录态 key（供后续点赞 / 评论 / 新文章 / 进度条轮询接线）
+// 读取临时登录态 key（供点赞 / 评论 / 新文章 / 进度条轮询共用）
 export function loginKey(request) {
   return parseCookies(request.headers.get("Cookie"))[COOKIE_KEY] || "";
+}
+
+/* ============================================================
+   互动与投稿写入（需求④⑤⑥）
+   共用链路：loginKey → GitHub API → 校验文章 → fork → 同步上游 →
+             写 interactions.json 的 love / comment 字段 → 同步 PR
+   ⑥ 单独走：loginKey → GitHub API 创建 issue
+   ============================================================ */
+const UPSTREAM_OWNER = "diaoyunxi";
+const UPSTREAM_REPO = "blog";
+const UPSTREAM = `${UPSTREAM_OWNER}/${UPSTREAM_REPO}`;
+const BRANCH = "main";
+const INTERACTION_FILE = "interactions.json";
+const MAX_COMMENT = 1000;
+const MAX_INTERACTIONS = 500; // 单个文件每个字段最多保留的条数（防无限膨胀）
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+// 统一 GitHub REST 调用；token 为空时用于只读公开仓库
+async function gh(token, path, opts) {
+  const o = opts || {};
+  const res = await fetch(API_ROOT + path, {
+    method: o.method || "GET",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": UA,
+      ...(o.body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: o.body ? JSON.stringify(o.body) : undefined,
+  });
+  const txt = await res.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (_) { data = txt; }
+  return { ok: res.ok, status: res.status, data };
+}
+
+function ghPath(p) {
+  return p.split("/").map(encodeURIComponent).join("/");
+}
+
+function apiMessage(r) {
+  const m = r && r.data && typeof r.data === "object" ? r.data.message : "";
+  return m ? ` ${m}` : "";
+}
+
+// base64（UTF-8 安全），用于 Contents API
+function base64Encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(bin);
+}
+
+function base64Decode(b64) {
+  const bin = atob(String(b64 || "").replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function cleanText(s, max) {
+  return String(s == null ? "" : s)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+    .trim()
+    .slice(0, max);
+}
+
+// slug 只允许中英文数字、空格、_、-、. 和层级分隔符/，杜绝路径穿越
+function safeSlug(s) {
+  const v = String(s == null ? "" : s).trim();
+  if (!v || v.length > 200 || v.startsWith("/") || v.endsWith("/") ||
+      v.includes("..") || v.includes("\\") || v.includes("//")) return "";
+  if (!/^[\u4e00-\u9fa5A-Za-z0-9 _.\/-]+$/.test(v)) return "";
+  return v;
+}
+
+// 文章必须真实存在于上游 main，避免往不存在的目录写互动文件
+async function interactionPathFor(slug) {
+  const r = await gh("", `/repos/${UPSTREAM}/contents/${ghPath(`blog/${slug}/cn.md`)}?ref=${BRANCH}`);
+  if (!r.ok) throw new ApiError(404, "文章不存在或路径非法");
+  return `blog/${slug}/${INTERACTION_FILE}`;
+}
+
+// fork 我的仓库 + fork 前校验与上游一致（落后则 merge-upstream 同步）
+async function ensureFork(token) {
+  const me = await gh(token, "/user");
+  if (!me.ok || !me.data || !me.data.login) throw new ApiError(401, "登录态失效，请重新登入");
+  const login = me.data.login;
+  const forkName = `${login}/${UPSTREAM_REPO}`;
+
+  let r = await gh(token, `/repos/${forkName}`);
+  if (r.status === 404) {
+    const f = await gh(token, `/repos/${UPSTREAM}/forks`, {
+      method: "POST",
+      body: { name: UPSTREAM_REPO, default_branch_only: true },
+    });
+    if (!f.ok && f.status !== 202) {
+      throw new ApiError(502, `创建 fork 失败（${f.status}）${apiMessage(f)}`);
+    }
+    // fork 是异步的，等它出现
+    for (let i = 0; i < 10 && !r.ok; i++) {
+      await sleep(1000);
+      r = await gh(token, `/repos/${forkName}`);
+    }
+  }
+  if (!r.ok) throw new ApiError(502, `无法访问 fork 仓库 ${forkName}（${r.status}）`);
+  const parent = ((r.data.parent || {}).full_name || "").toLowerCase();
+  if (!r.data.fork || parent !== UPSTREAM.toLowerCase()) {
+    throw new ApiError(409, `你已有一个同名仓库 ${forkName}，但它不是 ${UPSTREAM} 的 fork，请先重命名或删除它`);
+  }
+
+  const cmpPath = `/repos/${forkName}/compare/${UPSTREAM_OWNER}:${BRANCH}...${login}:${BRANCH}`;
+  let cmp = await gh(token, cmpPath);
+  if (!cmp.ok) throw new ApiError(502, `比对 fork 与上游失败（${cmp.status}）${apiMessage(cmp)}`);
+  if ((cmp.data.behind_by || 0) > 0) {
+    const m = await gh(token, `/repos/${forkName}/merge-upstream`, {
+      method: "POST",
+      body: { branch: BRANCH },
+    });
+    if (!m.ok) throw new ApiError(409, `fork 落后上游，自动同步失败（${m.status}）${apiMessage(m)}`);
+    cmp = await gh(token, cmpPath);
+  }
+  if (!cmp.ok || (cmp.data.behind_by || 0) > 0) {
+    throw new ApiError(409, "fork 与上游状态不一致，请先同步后重试");
+  }
+  return { login, forkName };
+}
+
+// 规范化互动数据：只保留约定字段，丢掉其它内容，限制长度与条数
+function normalizeInteractions(d) {
+  const str = (v, n) => cleanText(v, n);
+  const out = { love: [], comment: [] };
+  for (const kind of ["love", "comment"]) {
+    const arr = d && Array.isArray(d[kind]) ? d[kind] : [];
+    out[kind] = arr
+      .filter((x) => x && typeof x === "object")
+      .map((x) => {
+        const o = {
+          name: str(x.name, 80),
+          email_name: str(x.email_name, 120),
+          email: str(x.email, 200),
+          at: str(x.at, 40),
+        };
+        if (kind === "comment") o.text = str(x.text, MAX_COMMENT);
+        return o;
+      })
+      .slice(-MAX_INTERACTIONS);
+  }
+  return out;
+}
+
+async function readInteractions(token, forkName, path) {
+  const r = await gh(token, `/repos/${forkName}/contents/${ghPath(path)}?ref=${BRANCH}`);
+  if (r.status === 404) return { sha: null, data: normalizeInteractions(null) };
+  if (!r.ok) throw new ApiError(502, `读取互动数据失败（${r.status}）${apiMessage(r)}`);
+  let parsed = null;
+  try { parsed = JSON.parse(base64Decode(r.data.content)); } catch (_) { /* 非法内容按空处理 */ }
+  return { sha: r.data.sha, data: normalizeInteractions(parsed) };
+}
+
+async function writeInteractions(token, forkName, path, cur, entry, kind) {
+  if (kind === "love" && cur.data.love.some((x) => x.name === entry.name)) {
+    return { duplicated: true };
+  }
+  cur.data[kind].push(entry);
+  if (cur.data[kind].length > MAX_INTERACTIONS) {
+    cur.data[kind] = cur.data[kind].slice(-MAX_INTERACTIONS);
+  }
+  const body = {
+    message: `互动：${kind === "love" ? "点赞" : "评论"} ${path.replace(`/${INTERACTION_FILE}`, "")}`,
+    content: base64Encode(JSON.stringify(cur.data, null, 2) + "\n"),
+    branch: BRANCH,
+  };
+  if (cur.sha) body.sha = cur.sha;
+  const r = await gh(token, `/repos/${forkName}/contents/${ghPath(path)}`, { method: "PUT", body });
+  if (!r.ok) throw new ApiError(502, `写入互动数据失败（${r.status}）${apiMessage(r)}`);
+  return { duplicated: false, commit: (r.data.commit || {}).sha || "" };
+}
+
+// 把 fork 的改动开成同步 PR（已有 open PR 则复用）
+async function ensureInteractionPR(token, login, path) {
+  const q = `/repos/${UPSTREAM}/pulls?state=open&head=${encodeURIComponent(login + ":" + BRANCH)}&base=${BRANCH}&per_page=5`;
+  const list = await gh(token, q);
+  if (list.ok && Array.isArray(list.data)) {
+    const mine = list.data.find((p) => ((p.head && p.head.label) || "").toLowerCase() === `${login.toLowerCase()}:${BRANCH}`);
+    if (mine) return { url: mine.html_url, number: mine.number, created: false };
+  }
+  const r = await gh(token, `/repos/${UPSTREAM}/pulls`, {
+    method: "POST",
+    body: {
+      title: `互动数据更新：${path.replace(`/${INTERACTION_FILE}`, "")}`,
+      head: `${login}:${BRANCH}`,
+      base: BRANCH,
+      body: [
+        `由站点互动功能自动提交（@${login}）。`,
+        "",
+        `改动文件：\`${path}\``,
+        "写入前已校验 fork 与上游一致，仅追加 love / comment 记录。",
+      ].join("\n"),
+      maintainer_can_modify: true,
+    },
+  });
+  if (r.status === 422) return { url: "", number: 0, created: false, note: "已有同类 PR 或无新提交" };
+  if (!r.ok) throw new ApiError(502, `创建同步 PR 失败（${r.status}）${apiMessage(r)}`);
+  return { url: r.data.html_url, number: r.data.number, created: true };
+}
+
+async function handleInteraction(request, env, kind) {
+  const key = loginKey(request);
+  const cookies = parseCookies(request.headers.get("Cookie"));
+  if (!key || !cookies[COOKIE_EMAIL]) {
+    return dynJson({ ok: false, error: "请先使用 GitHub 登入" }, 401);
+  }
+  let payload;
+  try { payload = await request.json(); } catch (_) {
+    return dynJson({ ok: false, error: "请求体不是合法 JSON" }, 400);
+  }
+  const slug = safeSlug(payload && payload.slug);
+  if (!slug) return dynJson({ ok: false, error: "文章路径非法" }, 400);
+  const text = kind === "comment" ? cleanText(payload && payload.text, MAX_COMMENT) : "";
+  if (kind === "comment" && (!text || text.length < 1)) {
+    return dynJson({ ok: false, error: "评论内容不能为空" }, 400);
+  }
+
+  try {
+    const path = await interactionPathFor(slug);
+    const { login, forkName } = await ensureFork(key);
+    const cur = await readInteractions(key, forkName, path);
+    const email = cookies[COOKIE_EMAIL];
+    const entry = {
+      name: login,
+      email_name: email.split("@")[0],
+      email,
+      at: new Date().toISOString(),
+    };
+    if (kind === "comment") entry.text = text;
+    const w = await writeInteractions(key, forkName, path, cur, entry, kind);
+    if (w.duplicated) {
+      return dynJson({ ok: true, duplicated: true, message: "你已经为这篇文章点过赞了" });
+    }
+    const pr = await ensureInteractionPR(key, login, path);
+    return dynJson({
+      ok: true,
+      kind,
+      slug,
+      path,
+      fork: forkName,
+      commit: w.commit,
+      pr: pr.url,
+      pr_number: pr.number,
+      pr_created: pr.created,
+      note: pr.note || "",
+      message: "已提交到你的 fork，同步 PR 合并并部署后显示",
+    });
+  } catch (e) {
+    const status = e instanceof ApiError ? e.status : 500;
+    const msg = e instanceof ApiError ? e.message : `互动写入失败：${e && e.message}`;
+    const hint = status === 401 || status === 403
+      ? "（如提示权限不足，请在 Worker 配置 GITHUB_OAUTH_SCOPE=user:email public_repo 并重新授权）"
+      : "";
+    return dynJson({ ok: false, error: msg + hint }, status === 500 ? 502 : status);
+  }
+}
+
+// ⑥ 请求新文章：用临时登录态 key 创建 GitHub Issue
+async function handleNewPost(request) {
+  const key = loginKey(request);
+  if (!key) return dynJson({ ok: false, error: "请先使用 GitHub 登入" }, 401);
+  let payload;
+  try { payload = await request.json(); } catch (_) {
+    return dynJson({ ok: false, error: "请求体不是合法 JSON" }, 400);
+  }
+  const title = cleanText(payload && payload.title, 200);
+  const body = cleanText(payload && payload.body, 20000);
+  if (title.length < 2) return dynJson({ ok: false, error: "标题至少 2 个字符" }, 400);
+  if (body.length < 10) return dynJson({ ok: false, error: "正文至少 10 个字符" }, 400);
+
+  try {
+    const r = await gh(key, `/repos/${UPSTREAM}/issues`, { method: "POST", body: { title, body } });
+    if (!r.ok) {
+      const hint = r.status === 403 || r.status === 401
+        ? "（需要 public_repo 权限，请重新授权）"
+        : "";
+      throw new ApiError(r.status === 403 ? 403 : 502, `创建 Issue 失败（${r.status}）${apiMessage(r)}${hint}`);
+    }
+    return dynJson({
+      ok: true,
+      number: r.data.number,
+      url: r.data.html_url,
+      message: "Issue 已创建，Agent 将自动生成文章",
+    });
+  } catch (e) {
+    const status = e instanceof ApiError ? e.status : 502;
+    return dynJson({ ok: false, error: e && e.message }, status);
+  }
 }
 
 // 缓存策略（对应 _headers 的路径级规则）
@@ -252,6 +559,10 @@ export default {
     if (pathname === "/oauth") return handleOAuth(request, env);
     if (pathname === "/api/me") return handleMe(request, env);
     if (pathname === "/logout") return handleLogout();
+    if (pathname === "/api/love" && request.method === "POST") return handleInteraction(request, env, "love");
+    if (pathname === "/api/comment" && request.method === "POST") return handleInteraction(request, env, "comment");
+    if (pathname === "/api/new-post" && request.method === "POST") return handleNewPost(request);
+    if (pathname.startsWith("/api/")) return dynJson({ ok: false, error: "未知接口" }, 404);
 
     // 1) /feed → /rss.xml（301）
     if (pathname === "/feed") {
@@ -263,9 +574,9 @@ export default {
     let res = await getAsset(env, request, origin, want);
     let status = res.status;
 
-    // 3) 未命中回退：/post/* 走 SPA 外壳，其余走 404
+    // 3) 未命中回退：/post/*、/new 走 SPA 外壳，其余走 404
     if (status === 404) {
-      if (pathname.startsWith("/post/")) {
+      if (pathname.startsWith("/post/") || pathname === "/new") {
         res = await getAsset(env, request, origin, "/index.html");
         status = 200;
       } else {

@@ -22,7 +22,7 @@
 | `SITE_URL` | Variables | 推荐 | RSS / sitemap 使用的站点根地址；迁移后设为 workers.dev 或自定义域名 |
 | `GITHUB_CLIENT_ID` | Worker Secret | 登录用 | GitHub OAuth App 的 Client ID，配在 Cloudflare Worker 上 |
 | `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用 | GitHub OAuth App 的 Client Secret，配在 Cloudflare Worker 上 |
-| `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email`；接入点赞/评论/新文章时改 `user:email public_repo` |
+| `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
 
 > 前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 属于
 > **Cloudflare Worker Secrets**，用 `npx wrangler secret put <名称>` 或在 Cloudflare 控制台配置，

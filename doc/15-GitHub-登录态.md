@@ -7,7 +7,7 @@
 ```
 右上角「使用 GitHub 登入」(href=/auth)
    → worker.js handleAuth：读 Worker Secret 的 client_id，生成一次性 state
-   → 302 https://github.com/login/oauth/authorize?...&scope=user:email&state=...
+   → 302 https://github.com/login/oauth/authorize?...&scope=user:email public_repo&state=...
    → 用户授权后 GitHub 回调 /oauth?code=...&state=...
    → worker.js handleOAuth：校验 state → POST 换 access_token → GET /user/emails 取主邮箱
    → Set-Cookie: blog_key（HttpOnly，临时 key）+ blog_email（前端可读）
@@ -24,6 +24,7 @@
 | `/auth` | 发起 OAuth，跳 GitHub 授权页 |
 | `/oauth` | GitHub 回调（OAuth App 的 Authorization callback URL 填 `https://<站点域名>/oauth`） |
 | `/api/me` | 返回 `{logged_in, email, scope}`，**绝不回传 key** |
+| `/api/love` / `/api/comment` / `/api/new-post` | 用登录态 key 调 GitHub API（见 16-互动与投稿.md） |
 | `/logout` | 清除临时 cookie 并回首页 |
 
 | Cookie | 内容 | 属性 |
@@ -33,7 +34,8 @@
 | `blog_oauth_state` | 一次性 CSRF state | HttpOnly / Secure / SameSite=Lax / 10min，回调后清除 |
 
 按原设计：**不用 JWT、不存 KV 或任何服务端存储**；会话只在浏览器 cookie 中。
-`worker.js` 导出 `loginKey(request)`，后续点赞 / 评论 / 新文章 / 进度条轮询（需求④⑤⑥⑦）
+`worker.js` 导出 `loginKey(request)`，点赞 / 评论 / 新文章（需求④⑤⑥，见
+[16-互动与投稿.md](16-互动与投稿.md)）以及后续进度条轮询（需求⑦）
 直接从 cookie 读取该 key 调用 GitHub API，不需要再落盘会话。
 
 ### 配置
@@ -49,9 +51,9 @@ npx wrangler secret put GITHUB_CLIENT_SECRET
 # 或在 Cloudflare 控制台 → Workers & Pages → diaoyunxi-blog → Settings → Variables and Secrets
 ```
 
-可选 `[vars]` / Worker variable：`GITHUB_OAUTH_SCOPE`，默认 `user:email`。
-接入需求④⑤⑥（fork 仓库、创建 issue 等写操作）时改为 `user:email public_repo`，
-已登录用户需重新授权一次才会带上新 scope。
+可选 `[vars]` / Worker variable：`GITHUB_OAUTH_SCOPE`，默认 `user:email public_repo`
+（需求④⑤⑥ 的 fork 仓库、写 fork、创建 Issue、开 PR 都需要 `public_repo`）。
+从旧 `user:email` scope 授权过的账号需**退出后重新登入**才会带上新权限。
 
 3. `wrangler.toml` 的 `[assets].run_worker_first` 已登记 `/auth`、`/oauth`、`/logout`、`/api/*`；
    未配置两个 Secret 时 `/auth` 返回 503 提示，`/api/me` 正常返回未登录，站点其余功能不受影响。

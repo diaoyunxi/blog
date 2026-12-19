@@ -1,7 +1,9 @@
 name: Auto-merge PR (md-only)
 
-# PR 打开（或重开）时自动合并 —— 前提是该 PR 的 diff 只包含 .md 文件改动。
-# 任何其他后缀的改动都会拒绝合并，并在 PR 下留言说明。
+# PR 打开（或重开）时自动合并 —— 前提是该 PR 的 diff 只包含白名单文件：
+#   .md 文章 + blog/**/interactions.json（互动数据，只允许新增/修改）。
+# 任何其他后缀/路径的改动都会拒绝合并，并在 PR 下留言说明。
+# 互动数据由 fork 写入后开同步 PR 合回，见 doc/16-互动与投稿.md。
 #
 # ┌──────────────────────────────────────────────────────────────────────┐
 # │ ⚠️ 为什么用 pull_request_target                                        │
@@ -120,10 +122,11 @@ jobs:
           fi
 
       # ------------------------------------------------------------------
-      # 2. 拉取 PR 全部改动文件，校验是否「仅 .md」
+      # 2. 拉取 PR 全部改动文件，校验白名单（.md + 互动 json）
       #    用 API（--paginate --slurp）+ python 解析，避免 jq 引号与路径转义问题
+      #    仍只读取「文件名 / status」，不打开文件内容（pull_request_target 安全前提）
       # ------------------------------------------------------------------
-      - name: 校验 PR diff 仅包含 .md 文件
+      - name: 校验 PR diff 白名单（.md + interactions.json）
         id: check
         if: steps.meta.outputs.state == 'OPEN' && steps.meta.outputs.draft == 'false'
         env:
@@ -145,10 +148,26 @@ jobs:
           elif isinstance(raw, list):
               items = raw
 
-          paths = [f.get("filename", "") for f in items if isinstance(f, dict)]
+          import re
+
+          # 白名单：.md 文章 + 各文章目录下的互动数据文件
+          INTERACTION_RE = re.compile(r"^blog/[^/]+(?:/[^/]+)*/interactions\.json$")
+          def whitelisted(p):
+              return p.lower().endswith(".md") or bool(INTERACTION_RE.match(p))
+
+          files = [f for f in items if isinstance(f, dict)]
+          paths = [f.get("filename", "") for f in files]
           paths = [p for p in paths if p]
-          non_md = sorted({p for p in paths if not p.lower().endswith(".md")})
-          md_only = sorted({p for p in paths if p.lower().endswith(".md")})
+
+          # 互动数据文件是共享数据，只允许新增 / 修改，禁止删除与重命名
+          bad_interaction = {
+              f.get("filename") for f in files
+              if INTERACTION_RE.match(f.get("filename", "") or "")
+              and (f.get("status") or "").lower() not in ("added", "modified")
+          }
+          non_allowed = sorted({p for p in paths if not whitelisted(p)} | bad_interaction)
+          allowed = sorted({p for p in paths if whitelisted(p)} - bad_interaction)
+          md_only = sorted({p for p in allowed if p.lower().endswith(".md")})
 
           out = os.environ["GITHUB_OUTPUT"]
 
@@ -159,17 +178,17 @@ jobs:
 
           emit("total", str(len(paths)))
           emit("md_count", str(len(md_only)))
-          emit("non_md_count", str(len(non_md)))
-          emit("non_md_list", "\n".join(f"- `{p}`" for p in non_md) or "（无）")
-          emit("md_list", "\n".join(f"- `{p}`" for p in md_only) or "（无）")
+          emit("non_md_count", str(len(non_allowed)))
+          emit("non_md_list", "\n".join(f"- `{p}`" for p in non_allowed) or "（无）")
+          emit("md_list", "\n".join(f"- `{p}`" for p in allowed) or "（无）")
 
           # 供下一步归属校验使用：[{"path","status","previous_filename"}]
+          # 互动 json 是所有人共用的数据文件，不做「创建者归属」校验，
+          # 只把 .md 文章交给 check_changes.py（避免把首个点赞者当成文件主人）。
           changes = []
-          for f in items:
-              if not isinstance(f, dict):
-                  continue
+          for f in files:
               p = f.get("filename") or ""
-              if not p:
+              if not p or not p.lower().endswith(".md"):
                   continue
               changes.append({
                   "path": p,
@@ -180,20 +199,20 @@ jobs:
               json.dumps(changes, ensure_ascii=False), encoding="utf-8")
           print(f"已写出 {len(changes)} 条改动记录供归属校验")
 
-          print(f"改动文件 {len(paths)} 个，其中非 .md {len(non_md)} 个")
-          for p in non_md:
+          print(f"改动文件 {len(paths)} 个，其中不在白名单 {len(non_allowed)} 个")
+          for p in non_allowed:
               print(f"  ✗ {p}")
-          for p in md_only:
+          for p in allowed:
               print(f"  ✓ {p}")
 
           if not paths:
               print("::warning::该 PR 没有任何文件改动")
               emit("ok", "empty")
-          elif non_md:
-              print("::warning::该 PR 包含非 .md 改动，不自动合并")
+          elif non_allowed:
+              print("::warning::该 PR 包含白名单外改动，不自动合并")
               emit("ok", "false")
           else:
-              print("::notice::该 PR 改动全部为 .md 文件，可自动合并")
+              print("::notice::该 PR 改动全部在白名单内（.md / interactions.json），可自动合并")
               emit("ok", "true")
           PY
 
@@ -229,9 +248,10 @@ jobs:
           else:
               src = "外部 fork 投稿" if is_fork == "true" else "同仓库分支"
               body = "\n".join([
-                  f"⛔ **未自动合并**：该 PR 的改动中包含非 `.md` 文件（共 {n_count} 个）。",
+                  f"⛔ **未自动合并**：该 PR 的改动中包含白名单外的文件（共 {n_count} 个）。",
                   "",
-                  "本仓库的自动合并规则是 **diff 只允许 .md 文件**：",
+                  "本仓库的自动合并规则是 **diff 仅允许 `.md` 文章与 `blog/**/interactions.json` 互动数据文件**",
+                  "（互动文件只允许新增 / 修改，不允许删除或重命名）：",
                   "",
                   n_list,
                   "",
@@ -248,7 +268,7 @@ jobs:
               "### ⛔ 未自动合并 PR",
               "",
               f"- 改动文件数：{total}",
-              f"- 非 .md 文件数：{n_count}",
+              f"- 白名单外文件数：{n_count}",
           ])
           p = os.environ.get("GITHUB_STEP_SUMMARY")
           if p:
@@ -259,7 +279,8 @@ jobs:
           gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
 
       # ------------------------------------------------------------------
-      # 3.5 归属校验（在「全是 .md」之后）：
+      # 3.5 归属校验（在白名单校验之后，清单只含 .md 文章）：
+      #     互动 json 是共用数据文件，不参与归属校验
       #     全部为新增文件 → 直接放行
       #     含修改/删除/重命名 → 每个文件必须是「开 PR 的人」创建的
       # ------------------------------------------------------------------
@@ -430,7 +451,7 @@ jobs:
           src = "外部 fork 投稿" if fork == "true" else "同仓库分支"
 
           body = "\n".join([
-              f"✅ **已自动合并**（改动仅含 `.md` 文件，共 {total} 个）",
+              f"✅ **已自动合并**（改动均在白名单内：.md / interactions.json，共 {total} 个）",
               "",
               f"- 合并方式：`{method}`",
               f"- 目标分支：`{base}`",
@@ -449,7 +470,7 @@ jobs:
                       "### ✅ 已自动合并 PR",
                       "",
                       f"- 标题：{title}",
-                      f"- 改动文件：{total} 个（全部 .md）",
+                      f"- 改动文件：{total} 个（均在白名单内）",
                       f"- 合并方式：`{method}` → `{base}`",
                       f"- 来源：{src}",
                   ]) + "\n")

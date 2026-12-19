@@ -17,12 +17,14 @@ GitHub Issue 一创建，CI 里的 AI Agent 就按你的要求在 `blog/<中文�
 doc/
 ├── ai-prompts.md          # AI 默认提示词全记录（system / user / 运行时追加指令 / 工具表）
 ├── 14-隐私政策.md         # 页脚与首次访问弹窗指向的隐私政策
-└── 15-GitHub-登录态.md    # OAuth 链路、cookie 口径、Worker Secrets 配置
+├── 15-GitHub-登录态.md    # OAuth 链路、cookie 口径、Worker Secrets 配置
+└── 16-互动与投稿.md       # 点赞 / 评论 / 请求新文章的写入链路
 blog/                      # 博客根目录（可在 vars.BLOG_DIR 改），内容由 Agent 生成
 ├── <中文分类>/<中文主题>/cn.md   # 中文正文（含 YAML front matter）
-└── <中文分类>/<中文主题>/en.md   # 英文正文（可选，有则前端语言切换可用）
+├── <中文分类>/<中文主题>/en.md   # 英文正文（可选，有则前端语言切换可用）
+└── <中文分类>/<中文主题>/interactions.json  # 该文章的点赞 / 评论记录（互动功能写入）
 
-# —— 静态站点（Cloudflare Pages）——
+# —— 静态站点（Cloudflare Workers + Static Assets）——
 index.html                 # 站点唯一 HTML 外壳，外链全部 CSS/JS
 404.html                   # Cloudflare Pages 自动生效的 404 页
 assets/
@@ -58,7 +60,7 @@ _headers / _redirects      # 静态资产响应头与重定向（Workers 原生�
 | `CLOUDFLARE_ACCOUNT_ID` | Secrets | 部署用 | Cloudflare Account ID |
 | `GITHUB_CLIENT_ID` | Worker Secret | 登录用 | GitHub OAuth App 的 Client ID（`npx wrangler secret put`） |
 | `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用 | GitHub OAuth App 的 Client Secret（同上） |
-| `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email`；接入点赞/评论/新文章时改 `user:email public_repo` |
+| `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
 
 > 上表前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 是
 > **Cloudflare Worker Secrets**，配在 Worker 上，不是 Actions 里。
@@ -66,6 +68,7 @@ _headers / _redirects      # 静态资产响应头与重定向（Workers 原生�
 ## 触发与流程
 
 1. **任何人**新建 Issue 都会触发（已移除作者身份限制，无 OWNER / MEMBER / COLLABORATOR 门槛）。
+   站点上登录后的「＋ 新文章」页（`/new`）也是入口：由 `worker.js` 用临时登录态 key 创建 Issue，随后进入同一流程。
 2. Agent 读取 Issue 标题 + 正文，列出 `blog/` 目录树，联网检索核实事实。
 3. 选定或新建**纯中文**目录（可多层），例如 `blog/后端/数据库/索引选型/`：
    - 只生成一个文件 `cn.md`（简体中文）
@@ -81,7 +84,7 @@ _headers / _redirects      # 静态资产响应头与重定向（Workers 原生�
 
 ## 改动归属校验（新增放行，改/删需本人创建）
 
-在「改动全是 .md」之后，两个 workflow 都会再跑一次归属校验（`.github/ci/check_changes.py`）：
+在白名单校验之后，两个 workflow 都会再跑一次归属校验（`.github/ci/check_changes.py`）：
 
 | 变更类型 | 规则 |
 |---|---|
@@ -91,7 +94,8 @@ _headers / _redirects      # 静态资产响应头与重定向（Workers 原生�
 | 重命名 `renamed` | 按**原路径**判定归属 |
 
 - **issue-blog-agent**：本次操作者 = 开 Issue 的人
-- **auto-merge-md-pr**：本次操作者 = 开 PR 的人
+- **auto-merge-md-pr**：本次操作者 = 开 PR 的人；`blog/**/interactions.json` 是共用互动数据文件，
+  从归属校验清单中排除（否则首个点赞者会被当成文件主人），只校验 .md 文章
 - 校验不通过 → agent 丢弃重跑（用完 `MAX_ATTEMPTS` 才失败）；PR 则不合并并留言列出越权文件
 
 ### 「文件创建者」怎么定
@@ -127,14 +131,14 @@ NON_MD="$(printf '%s\n' "$CHANGED" | sed '/^[[:space:]]*$/d' | grep -vE '\.md$' 
 [ -n "$NON_MD" ] && { git reset --hard HEAD; git clean -fd; }   # 丢弃重跑
 ```
 
-## PR 自动合并（仅 .md）
+## PR 自动合并（白名单）
 
-`.github/workflows/auto-merge-md-pr.yml` 在 PR **打开或重新打开**时触发（`pull_request_target`）：
+`.github/workflows/auto-merge-md-pr.yml`（名称沿用 `md-only`）在 PR **打开或重新打开**时触发（`pull_request_target`）：
 
 1. 读取 PR 元信息：非 `OPEN` 状态、或仍是草稿 → 跳过。
-2. 用 API（`--paginate --slurp`）拉全部分页的改动文件，逐个判断后缀：
-   - 全部是 `.md` → 自动合并
-   - 有任何一个非 `.md` → **不合并**，在 PR 下留言列出违规文件
+2. 用 API（`--paginate --slurp`）拉全部分页的改动文件，逐个判断白名单：
+   - 允许 `.md` 文章，以及 `blog/**/interactions.json`（互动数据，只允许新增/修改）
+   - 有任何一个白名单外文件（或互动文件被删除/重命名）→ **不合并**，留言列出违规文件
    - 没有任何改动 → 不合并，留言说明
 3. 合并前轮询等待 GitHub 算出合并状态（`mergeable` / `mergeStateStatus`）；
    冲突（`CONFLICTING` / `DIRTY`）时留言并放弃，否则执行 `gh pr merge`。
@@ -154,8 +158,8 @@ Issue→Blog Agent 已经**直推主分支**，不再产生 PR。所以会走到
 
 - ❌ 没有 `actions/checkout`，从不把 PR 的 head 代码拉到 runner 上
 - ❌ 不构建、不装依赖、不跑测试、不执行 PR 里的任何脚本
-- ✅ 只通过 REST API 读取**文件名**做后缀判断，连文件内容都不打开
-- ✅ 加上「diff 只允许 .md」这道门，即使误合并也不会有可执行代码进入仓库
+- ✅ 只通过 REST API 读取**文件名与 status** 做白名单判断，连文件内容都不打开
+- ✅ 加上「diff 仅允许 .md / interactions.json」这道门，即使误合并也不会有可执行代码进入仓库
 
 > ⚠️ **维护约定**：以后不要在本文件里加入 checkout PR head、`npm install` / `pip install`、
 > 或直接运行 PR 中脚本的步骤。加了就等于把写权限 token 交给不可信代码。
@@ -207,8 +211,21 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 
 页脚挂仓库中的 [doc/14-隐私政策.md](doc/14-隐私政策.md)；首次访问弹窗确认后才写入
 `localStorage`，明确告知会公开 email 地址、公开点赞/评论等站内活动记录。
-端点表、Cookie 属性、OAuth App 与 Worker Secrets 配置、后续互动功能如何复用登录态 key，
-见 [doc/15-GitHub-登录态.md](doc/15-GitHub-登录态.md)。
+端点表、Cookie 属性、OAuth App 与 Worker Secrets 配置见 [doc/15-GitHub-登录态.md](doc/15-GitHub-登录态.md)。
+
+## 互动与投稿（点赞 / 评论 / 请求新文章）
+
+登录后可在文章页**点赞**、**评论**，右上角「＋ 新文章」进入 `/new` 页提交选题。
+三者共用 `worker.js` 里的临时登录态 key 调 GitHub API：
+
+- 点赞 / 评论：校验文章存在 → fork 你的副本（写入前比对并同步上游）→ 追加
+  `blog/<slug>/interactions.json` 的 `love` / `comment` 字段（`name`、`email_name`、`email`、`at`，评论多一个 `text`）
+  → 开同步 PR → 自动合并 → CI 重新构建部署后显示
+- 请求新文章：用 key 创建 GitHub Issue，随即触发 Agent 自动生成文章
+
+`auto-merge-md-pr.yml` 的白名单已扩展到互动 json，且不对其做创建者归属校验。
+端点、数据结构、fork 一致性校验、scope 与已知边界见 [doc/16-互动与投稿.md](doc/16-互动与投稿.md)。
+提交后需等 PR 合并与部署才显示；需求⑦的进度条会把这段等待自动化。
 
 ## 安全提示（重要）
 
@@ -231,7 +248,7 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
   设置为允许 `github-actions[bot]` 推送，否则直接 push 会被规则拒绝。
 - 并发：多个 Issue 同时触发时，`concurrency` 按 Issue 号分组并不会阻止它们同时推 `main`；
   推送步骤已用 `git pull --rebase` 降低冲突概率，极端情况下仍可能因 rebase 冲突失败（重跑一次即可）。
-- ⚠️ 自动合并没有人工 review 环节，防线只有「diff 仅 .md」。若希望更安全，可给 `main` 加分支保护
+- ⚠️ 自动合并没有人工 review 环节，防线是「diff 白名单（.md / interactions.json）」+ 归属校验（仅 .md）。若希望更安全，可给 `main` 加分支保护
   （要求 review 或指定检查通过），此时 `--auto` 会在条件满足后才落合并，等于多一道人工闸门。
 
 ## 仓库设置要求（否则推送会失败）
@@ -264,8 +281,12 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── GET /                    → index.html（唯一 HTML 外壳）
  ├── GET /posts.json          → build.mjs 生成的文章索引
  ├── GET /blog/<分类>/<主题>/cn.md → 原始 Markdown（运行时按需拉取）
+ ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
  ├── GET /auth /oauth /logout → Worker：GitHub 登录态
  ├── GET /api/me              → Worker：当前登录态（不含 key）
+ ├── POST /api/love /comment  → Worker：写互动数据到 fork + 同步 PR
+ ├── POST /api/new-post       → Worker：创建 Issue 请求新文章
+ ├── GET /new                 → 请求新文章页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
 ```
 
@@ -274,7 +295,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `_redirects` 的 `/post/* → /index.html 200` 做 SPA 回退；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗、点赞、评论、请求新文章。
 
 ### 构建
 
@@ -284,7 +305,7 @@ npm run build     # = node build.mjs
 
 `build.mjs` 会：扫描 `blog/` 下的 `cn.md` / `en.md` → 解析 front matter → 生成
 `dist/posts.json`（文章索引，站点据此渲染列表与目录）、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
-→ 拷贝 `index.html` / `assets/` / `blog/` / `_headers` / `_redirects` 到 `dist/`。
+→ 拷贝 `index.html` / `assets/` / `blog/`（含各文章的 `interactions.json`）/ `_headers` / `_redirects` 到 `dist/`。
 
 > `dist/` 是 Workers 的静态资产目录，仓库保留一份快照并提交入库（未忽略）；
 > CI 每次部署前都会先跑 `node build.mjs` 重新生成，**新文章会自动进入索引**。

@@ -42,6 +42,25 @@
         treeTitle: "目录",
         browseTree: "按目录浏览",
         enterFolder: "只看这个目录",
+        love: "点赞",
+        loved: "已点赞",
+        loveCount: "人点赞",
+        commentTitle: "评论",
+        commentPlaceholder: "写下你的评论…",
+        commentSubmit: "发表评论",
+        commentEmpty: "还没有评论，来抢个沙发。",
+        interactionPending: "已提交，待同步 PR 合并并部署后显示",
+        loginFirst: "请先使用 GitHub 登入",
+        newPost: "请求新文章",
+        newPostSubtitle: "填写标题与正文，提交后会创建 GitHub Issue，由 AI Agent 自动生成文章。",
+        issueTitleLabel: "标题",
+        issueTitlePlaceholder: "想了解的主题，例如：Rust 异步运行时 Tokio",
+        issueBodyLabel: "正文",
+        issueBodyPlaceholder: "说清楚背景、想解决的问题、期望覆盖的要点…",
+        newPostSubmit: "提交请求",
+        newPostDone: "提交成功",
+        commentRequired: "评论内容不能为空",
+        submitFailed: "提交失败",
       },
       en: {
         heroEyebrow: "ISSUE-DRIVEN AI BILINGUAL BLOG",
@@ -71,6 +90,25 @@
         treeTitle: "Directory",
         browseTree: "Browse by folder",
         enterFolder: "Only this folder",
+        love: "Like",
+        loved: "Liked",
+        loveCount: "likes",
+        commentTitle: "Comments",
+        commentPlaceholder: "Write a comment…",
+        commentSubmit: "Post comment",
+        commentEmpty: "No comments yet. Be the first!",
+        interactionPending: "Submitted; visible after the sync PR is merged and deployed",
+        loginFirst: "Please sign in with GitHub first",
+        newPost: "Request an article",
+        newPostSubtitle: "Fill in a title and body; a GitHub Issue is created and the AI agent writes the article.",
+        issueTitleLabel: "Title",
+        issueTitlePlaceholder: "Topic, e.g. Rust async runtime Tokio",
+        issueBodyLabel: "Body",
+        issueBodyPlaceholder: "Describe the background, the problem and the points to cover…",
+        newPostSubmit: "Submit request",
+        newPostDone: "Submitted",
+        commentRequired: "Comment cannot be empty",
+        submitFailed: "Submit failed",
       },
     },
   };
@@ -125,6 +163,7 @@
     try { path = decodeURIComponent(location.pathname); } catch (e) { path = location.pathname; }
     var m = path.match(/^\/post\/(.+?)\/?$/);
     if (m) return { view: "post", slug: m[1] };
+    if (path === "/new" || path === "/new/") return { view: "new" };
     var params = new URLSearchParams(location.search);
     return { view: "home", q: params.get("q") || "", cat: normPath(params.get("cat") || "") };
   }
@@ -617,6 +656,24 @@
         html += '<div class="article-body">';
         html += '<div class="prose" id="prose"></div>';
 
+        // 互动区（需求④⑤）：点赞 + 评论，数据来自 /blog/<slug>/interactions.json
+        html += '<section class="interactions" id="interactions" aria-label="' + esc(L("commentTitle")) + '">';
+        html += '<div class="interactions__bar">';
+        html += '<button type="button" class="love-btn" id="love-btn" disabled>'
+          + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21.2l7.8-7.7 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>'
+          + '<span id="love-label">' + esc(L("love")) + '</span>'
+          + '<span class="love-count" id="love-count">0</span></button>';
+        html += '<span class="interactions__hint" id="interactions-hint"></span>';
+        html += '</div>';
+        html += '<h3 class="interactions__title">' + esc(L("commentTitle")) + '</h3>';
+        html += '<div class="comment-list" id="comment-list"><p class="comment-list__empty">' + esc(L("commentEmpty")) + '</p></div>';
+        html += '<div class="comment-form">';
+        html += '<textarea id="comment-text" rows="3" maxlength="1000" placeholder="' + esc(L("commentPlaceholder")) + '"></textarea>';
+        html += '<button type="button" class="btn-primary comment-form__submit" id="comment-submit">' + esc(L("commentSubmit")) + '</button>';
+        html += '</div>';
+        html += '<div class="interactions__msg" id="interactions-msg" hidden></div>';
+        html += '</section>';
+
         var prev = sorted[idx + 1];
         var next = sorted[idx - 1];
         if (prev || next) {
@@ -651,6 +708,7 @@
 
         window.scrollTo(0, 0);
         updateProgress();
+        initInteractions(post.slug);
       })
       .catch(function () { renderNotFound(); });
   }
@@ -663,6 +721,189 @@
       '<p style="color:var(--text-2)">' + esc(t("notFoundHint")) + "</p>" +
       '<p><a class="back-link" href="/" style="justify-content:center">' + esc(t("back")) + "</a></p>" +
       "</div>";
+  }
+
+  /* ---------- 互动与投稿（需求④⑤⑥） ---------- */
+  function postJson(url, body) {
+    return fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
+        return d;
+      });
+    });
+  }
+
+  function showInteractionMsg(text, isError) {
+    var el = document.getElementById("interactions-msg");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "interactions__msg" + (isError ? " is-error" : " is-ok");
+    el.hidden = false;
+  }
+
+  function renderInteractions(data, email) {
+    var loves = data && Array.isArray(data.love) ? data.love : [];
+    var comments = data && Array.isArray(data.comment) ? data.comment : [];
+    var cnt = document.getElementById("love-count");
+    var label = document.getElementById("love-label");
+    var btn = document.getElementById("love-btn");
+    if (cnt) cnt.textContent = String(loves.length);
+    if (email && loves.some(function (x) { return x.email && x.email === email; })) {
+      if (label) label.textContent = t("loved");
+      if (btn) { btn.classList.add("is-active"); btn.disabled = true; }
+    }
+    var list = document.getElementById("comment-list");
+    if (!list) return;
+    if (!comments.length) {
+      list.innerHTML = '<p class="comment-list__empty">' + esc(t("commentEmpty")) + "</p>";
+      return;
+    }
+    var html = "";
+    comments.slice().reverse().forEach(function (c) {
+      html += '<div class="comment-item">';
+      html += '<div class="comment-item__head"><span class="comment-item__name">'
+        + esc(c.name || c.email_name || "?") + "</span>";
+      if (c.at) html += '<time class="comment-item__time">' + esc(String(c.at).slice(0, 10)) + "</time>";
+      html += "</div>";
+      html += '<p class="comment-item__text">' + esc(c.text || "") + "</p></div>";
+    });
+    list.innerHTML = html;
+  }
+
+  function initInteractions(slug) {
+    var btn = document.getElementById("love-btn");
+    var submit = document.getElementById("comment-submit");
+    var textarea = document.getElementById("comment-text");
+    var hint = document.getElementById("interactions-hint");
+    var logged = false;
+    var email = "";
+
+    fetch("/api/me", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+      .then(function (d) {
+        logged = !!d.logged_in;
+        email = d.email || "";
+        if (btn) btn.disabled = false;
+        if (!logged && hint) hint.textContent = t("loginFirst");
+      })
+      .catch(function () { if (btn) btn.disabled = false; });
+
+    // 互动数据由同步 PR 合并、CI 重新构建部署后才进入 dist
+    fetch("/blog/" + slug.split("/").map(encodeURIComponent).join("/") + "/interactions.json?t=" + Date.now())
+      .then(function (r) { return r.ok ? r.json() : { love: [], comment: [] }; })
+      .then(function (d) { renderInteractions(d, email); })
+      .catch(function () { /* 还没有互动数据 */ });
+
+    function submitInteraction(url, body, after) {
+      if (!logged) { showInteractionMsg(t("loginFirst"), true); return; }
+      if (btn) btn.disabled = true;
+      if (submit) submit.disabled = true;
+      postJson(url, body)
+        .then(function (d) {
+          showInteractionMsg(d.duplicated ? (d.message || t("loved")) : t("interactionPending"), false);
+          if (after) after(d);
+        })
+        .catch(function (e) { showInteractionMsg(e.message || t("submitFailed"), true); })
+        .then(function () {
+          if (btn && !btn.classList.contains("is-active")) btn.disabled = false;
+          if (submit) submit.disabled = false;
+        });
+    }
+
+    if (btn) {
+      btn.addEventListener("click", function () {
+        submitInteraction("/api/love", { slug: slug }, function (d) {
+          if (d.duplicated) return;
+          var cnt = document.getElementById("love-count");
+          if (cnt) cnt.textContent = String((parseInt(cnt.textContent, 10) || 0) + 1);
+          var label = document.getElementById("love-label");
+          if (label) label.textContent = t("loved");
+          btn.classList.add("is-active");
+        });
+      });
+    }
+    if (submit) {
+      submit.addEventListener("click", function () {
+        var text = textarea ? textarea.value.trim() : "";
+        if (!text) { showInteractionMsg(t("commentRequired"), true); return; }
+        submitInteraction("/api/comment", { slug: slug, text: text }, function () {
+          if (textarea) textarea.value = "";
+        });
+      });
+    }
+  }
+
+  /* ---------- ⑥ 请求新文章页 ---------- */
+  function renderNewPage() {
+    setTitle(t("newPost"));
+    setMeta("description", t("newPostSubtitle"));
+    var html = '<div class="new-post">';
+    html += '<a class="back-link" href="/">';
+    html += '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>';
+    html += esc(t("back")) + "</a>";
+    html += '<h1 class="new-post__title">' + esc(t("newPost")) + "</h1>";
+    html += '<p class="new-post__sub">' + esc(t("newPostSubtitle")) + "</p>";
+    html += '<form class="new-post__form" id="new-post-form">';
+    html += '<label for="np-title">' + esc(t("issueTitleLabel")) + "</label>";
+    html += '<input id="np-title" type="text" maxlength="200" autocomplete="off" placeholder="' + esc(t("issueTitlePlaceholder")) + '" />';
+    html += '<label for="np-body">' + esc(t("issueBodyLabel")) + "</label>";
+    html += '<textarea id="np-body" rows="10" maxlength="20000" placeholder="' + esc(t("issueBodyPlaceholder")) + '"></textarea>';
+    html += '<button type="submit" class="btn-primary" id="np-submit">' + esc(t("newPostSubmit")) + "</button>";
+    html += "</form>";
+    html += '<div class="new-post__msg" id="new-post-msg" hidden></div>';
+    html += "</div>";
+    app.innerHTML = html;
+    window.scrollTo(0, 0);
+
+    var form = document.getElementById("new-post-form");
+    var msg = document.getElementById("new-post-msg");
+    var submitBtn = document.getElementById("np-submit");
+
+    function setMsg(text, isError) {
+      if (!msg) return;
+      msg.textContent = text;
+      msg.className = "new-post__msg" + (isError ? " is-error" : " is-ok");
+      msg.hidden = false;
+    }
+
+    fetch("/api/me", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+      .then(function (d) { if (!d.logged_in) setMsg(t("loginFirst"), true); })
+      .catch(function () {});
+
+    if (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var title = (document.getElementById("np-title") || {}).value || "";
+        var body = (document.getElementById("np-body") || {}).value || "";
+        if (title.trim().length < 2 || body.trim().length < 10) {
+          setMsg(t("issueBodyPlaceholder"), true);
+          return;
+        }
+        if (submitBtn) submitBtn.disabled = true;
+        postJson("/api/new-post", { title: title, body: body })
+          .then(function (d) {
+            setMsg(t("newPostDone") + "：" + (d.message || ""), false);
+            if (d.url && msg) {
+              var a = document.createElement("a");
+              a.href = d.url;
+              a.target = "_blank";
+              a.rel = "noopener";
+              a.textContent = "Issue #" + d.number;
+              msg.appendChild(document.createElement("br"));
+              msg.appendChild(a);
+            }
+            form.reset();
+          })
+          .catch(function (err) { setMsg(err.message || t("submitFailed"), true); })
+          .then(function () { if (submitBtn) submitBtn.disabled = false; });
+      });
+    }
   }
 
   /* ---------- 搜索面板 ---------- */
@@ -713,6 +954,8 @@
       var si = document.getElementById("search-input");
       if (si) si.value = "";
       renderPost(r.slug);
+    } else if (r.view === "new") {
+      renderNewPage();
     } else {
       state.query = r.q || "";
       state.category = r.cat || "";
@@ -728,6 +971,7 @@
     var loginBtn = document.getElementById("login-btn");
     var userBox = document.getElementById("auth-user");
     var emailEl = document.getElementById("auth-email");
+    var newPostEntry = document.getElementById("new-post-entry");
     if (!loginBtn || !userBox) return;
     fetch("/api/me", { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
@@ -736,9 +980,11 @@
           loginBtn.hidden = true;
           userBox.hidden = false;
           if (emailEl) emailEl.textContent = d.email;
+          if (newPostEntry) newPostEntry.hidden = false;
         } else {
           loginBtn.hidden = false;
           userBox.hidden = true;
+          if (newPostEntry) newPostEntry.hidden = true;
         }
       })
       .catch(function () { /* 未配置登录态时保持「登入」按钮可见 */ });
