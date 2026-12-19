@@ -723,11 +723,51 @@
     updateSearchPanel();
   }
 
+  /* ---------- GitHub 登录态（需求②） ---------- */
+  function initAuth() {
+    var loginBtn = document.getElementById("login-btn");
+    var userBox = document.getElementById("auth-user");
+    var emailEl = document.getElementById("auth-email");
+    if (!loginBtn || !userBox) return;
+    fetch("/api/me", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+      .then(function (d) {
+        if (d.logged_in && d.email) {
+          loginBtn.hidden = true;
+          userBox.hidden = false;
+          if (emailEl) emailEl.textContent = d.email;
+        } else {
+          loginBtn.hidden = false;
+          userBox.hidden = true;
+        }
+      })
+      .catch(function () { /* 未配置登录态时保持「登入」按钮可见 */ });
+  }
+
+  /* ---------- 首次访问隐私确认（需求③） ---------- */
+  var PRIVACY_ACK_KEY = "blog-privacy-ack-v1";
+  function initPrivacy() {
+    var overlay = document.getElementById("privacy-overlay");
+    var ack = document.getElementById("privacy-ack");
+    if (!overlay || !ack) return;
+    var stored = "";
+    try { stored = localStorage.getItem(PRIVACY_ACK_KEY) || ""; } catch (e) { /* 隐私模式下 localStorage 不可用 */ }
+    if (stored) return;
+    overlay.hidden = false;
+    ack.focus();
+    ack.addEventListener("click", function () {
+      try { localStorage.setItem(PRIVACY_ACK_KEY, String(Date.now())); } catch (e) {}
+      overlay.hidden = true;
+    });
+  }
+
   /* ---------- 启动 ---------- */
   function boot() {
     document.getElementById("year").textContent = new Date().getFullYear();
     applyTheme();
     applyLang();
+    initAuth();
+    initPrivacy();
 
     document.getElementById("theme-toggle").addEventListener("click", function () {
       state.theme = state.theme === "dark" ? "light" : "dark";
@@ -777,7 +817,7 @@
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       var a = e.target.closest && e.target.closest("a[href]");
       if (!a) return;
-      if (a.target === "_blank" || a.hasAttribute("download")) return;
+      if (a.target === "_blank" || a.hasAttribute("download") || a.hasAttribute("data-no-spa")) return;
       var href = a.getAttribute("href");
       if (!href || href.charAt(0) === "#" || href.indexOf("//") === 0) return;
       var url;

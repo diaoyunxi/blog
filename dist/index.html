@@ -51,6 +51,13 @@
       </div>
 
       <nav class="nav-actions" aria-label="主导航">
+        <div class="auth-slot" id="auth-slot">
+          <a class="btn-login" id="login-btn" href="/auth" data-no-spa>使用 GitHub 登入</a>
+          <div class="auth-user" id="auth-user" hidden>
+            <span class="auth-user__email" id="auth-email"></span>
+            <a class="auth-user__logout" href="/logout" data-no-spa>退出</a>
+          </div>
+        </div>
         <div class="lang-switch" role="group" aria-label="语言切换">
           <button type="button" data-lang="zh-CN" aria-pressed="true">中文</button>
           <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -74,9 +81,29 @@
         <a href="https://github.com/diaoyunxi/blog" target="_blank" rel="noopener">GitHub</a>
         · <a href="rss.xml">RSS</a>
         · <a href="sitemap.xml">Sitemap</a>
+        · <a href="https://github.com/diaoyunxi/blog/blob/main/doc/14-隐私政策.md" target="_blank" rel="noopener">隐私政策</a>
       </span>
     </div>
   </footer>
+
+  <!-- 首次访问隐私确认（需求③） -->
+  <div class="privacy-overlay" id="privacy-overlay" hidden>
+    <div class="privacy-modal" role="dialog" aria-modal="true" aria-labelledby="privacy-title" aria-describedby="privacy-desc">
+      <div class="privacy-modal__eyebrow">PRIVACY NOTICE</div>
+      <h2 id="privacy-title">隐私与公开说明</h2>
+      <p id="privacy-desc">继续访问即表示你已知晓并同意：本站会公开展示你在站内的部分信息。</p>
+      <ul>
+        <li>使用 GitHub 登入后，会公开你的 <strong>email 地址</strong>。</li>
+        <li>你在本网站的部分活动（包括但不限于<strong>点赞、评论</strong>、请求新文章）会被记录并公开，写入本站 GitHub 仓库。</li>
+        <li>登录态仅保存在浏览器临时 cookie 中，不使用 JWT、不存入 KV 或数据库。</li>
+      </ul>
+      <p class="privacy-modal__more">
+        完整说明见仓库中的
+        <a href="https://github.com/diaoyunxi/blog/blob/main/doc/14-隐私政策.md" target="_blank" rel="noopener">隐私政策</a>。
+      </p>
+      <button type="button" class="btn-primary" id="privacy-ack">知晓并继续</button>
+    </div>
+  </div>
 
   <!-- 回到顶部 -->
   <button type="button" class="back-top" id="back-top" aria-label="回到顶部">

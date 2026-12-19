@@ -27,6 +27,8 @@
  ├── GET /                    → index.html（唯一 HTML 外壳）
  ├── GET /posts.json          → build.mjs 生成的文章索引
  ├── GET /blog/<分类>/<主题>/cn.md → 原始 Markdown（运行时按需拉取）
+ ├── GET /auth /oauth /logout → Worker：GitHub 登录态（见 15-GitHub-登录态.md）
+ ├── GET /api/me              → Worker：当前登录态（不含 key）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
 ```
 
@@ -35,7 +37,7 @@
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `_redirects` 的
   `/post/* → /index.html 200` 做 SPA 回退；链接走 History API，中键/新标签页打开等原生行为不受影响。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入、首次访问隐私确认弹窗。
 - **树形导航栏**：首页主导航与文章页左侧栏共用同一个组件，按「根节点 → 分类 → 年份 → 文章」分组，每层带文章数徽标，文章行展示日期、标签与阅读时长；支持「全部展开 / 全部折叠」与当前文章高亮。配色全部沿用主题变量，图片只描述形状。
 
 ### 构建
@@ -57,6 +59,8 @@ npm run build     # = node build.mjs
 Settings → Secrets and variables 配置 `CLOUDFLARE_API_TOKEN`（需 Workers Scripts 编辑权限）与
 `CLOUDFLARE_ACCOUNT_ID` 后，`main` 每次推送都会自动构建并执行 `wrangler deploy`。
 未配置这两个 Secret 时该 workflow 会安全跳过，不会让主分支 CI 变红。
+`[assets]` + `run_worker_first` 数组需要较新的 wrangler（v3.87+ / 推荐 v4）；若 CI 报配置不支持，
+在 `deploy-worker.yml` 的 `cloudflare/wrangler-action@v3` 上补 `with: wranglerVersion: "4"`。
 
 **方式二（手动）**：
 
@@ -85,17 +89,19 @@ Workers 的计费单位是「**Worker 脚本被调用的次数**」，不是 HTT
 **不要**把 `run_worker_first` 改回 `true`：那会让每个 CSS、每张图片都变成一次计费调用，
 一次页面打开十几个；免费版超额后这些请求还会直接返回 429 而不是退回静态资产，等于站点挂掉。
 
-**后续要加功能**（计数器、评论、订阅、鉴权、动态 API 等）：
+**已上线的动态路径**：`/auth`、`/oauth`、`/logout`、`/api/*` 已登记在
+`wrangler.toml` 的 `[assets].run_worker_first`，由 `worker.js` 顶部「扩展点」分派。
+GitHub 登录态链路与 Cookie 口径见 [15-GitHub-登录态.md](15-GitHub-登录态.md)。
 
-1. 在 `wrangler.toml` 的 `run_worker_first` 数组里登记路径（目前占位为 `["/api/*"]`）；
-   若新功能要作用于**已存在的静态资产路径**（例如给 `/blog/*.md` 加鉴权），这一步是必须的，
-   因为默认资产优先会绕过 Worker。
+**后续要加功能**（计数器、评论、订阅、动态 API 等）：
+
+1. 在 `wrangler.toml` 的 `[assets].run_worker_first` 数组里登记路径。由于
+   `not_found_handling = "404-page"` 会先接住未命中资产的请求，且默认资产优先会绕过 Worker，
+   这一步对动态路径是必须的（作用于已存在的静态资产路径如 `/blog/*.md` 时同样必须）。
 2. 在 `worker.js` 的 `fetch()` 顶部「扩展点」按 `url.pathname` 分派，需要静态文件时用
    `env.ASSETS.fetch()` 取回。
-3. 需要绑定 KV / D1 / R2 / 环境变量时，加在 `wrangler.toml` 顶层即可，`worker.js` 通过 `env` 读取。
-
-只新增 `/api/*` 这类路径时其实不加数组项也会落到 Worker（未命中资产即进入 Worker），
-但显式登记更清晰，也方便以后对静态路径加逻辑。
+3. 需要绑定 KV / D1 / R2 / 环境变量时，加在 `wrangler.toml` 顶层；Worker Secret 用
+   `npx wrangler secret put`，`worker.js` 通过 `env` 读取（当前登录态用 `GITHUB_CLIENT_*`）。
 
 ### 本地预览
 

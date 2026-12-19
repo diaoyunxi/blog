@@ -950,3 +950,90 @@ a.crumb__item { text-decoration: none; }
 .crumb__item.is-current { color: var(--text); font-weight: 600; cursor: default; }
 .crumb__item.is-current:hover { background: none; }
 .crumb__sep { color: var(--text-3); opacity: 0.55; }
+
+/* ---------- GitHub 登录态（需求②） ---------- */
+.auth-slot { display: flex; align-items: center; }
+.btn-login {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: all var(--t-fast);
+}
+.btn-login:hover { color: var(--accent-text); border-color: var(--accent); box-shadow: var(--shadow-sm); }
+.auth-user {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 210px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: 0.79rem;
+}
+.auth-user__email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.auth-user__logout { flex: none; color: var(--accent-text); text-decoration: none; }
+.btn-login[hidden], .auth-user[hidden], .privacy-overlay[hidden] { display: none; }
+
+/* ---------- 首次访问隐私确认（需求③） ---------- */
+.privacy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(33, 31, 28, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.privacy-modal {
+  width: min(100%, 480px);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
+.privacy-modal__eyebrow {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: var(--accent-text);
+  margin-bottom: var(--space-2);
+}
+.privacy-modal h2 { font-family: var(--font-serif); font-size: 1.45rem; margin: 0 0 var(--space-3); }
+.privacy-modal p { color: var(--text-2); font-size: 0.9rem; line-height: 1.7; margin: 0 0 var(--space-3); }
+.privacy-modal ul { padding-left: 1.25em; margin: 0 0 var(--space-3); color: var(--text-2); font-size: 0.88rem; line-height: 1.75; }
+.privacy-modal li { margin-bottom: 4px; }
+.privacy-modal__more { font-size: 0.84rem !important; }
+.privacy-modal a { color: var(--accent-text); }
+.btn-primary {
+  width: 100%;
+  height: 42px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.btn-primary:hover { background: var(--accent-hover); box-shadow: var(--shadow-sm); }
+@media (max-width: 640px) {
+  .auth-user { max-width: 130px; }
+  .btn-login { padding: 0 10px; font-size: 0.76rem; }
+}
