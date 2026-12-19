@@ -98,7 +98,7 @@ jobs:
               -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
               "$URL$path")
             echo "站点自检 $path -> HTTP $code, $(wc -c < /tmp/site-check.out) bytes"
-            [ "$code" = "200" ] || { echo "::warning::站点自检 $path 返回 $code"; }
+            [ "$code" = "200" ] || { echo "::error::站点自检 $path 返回 $code"; exit 1; }
           done
 
       # 无论成功/失败/跳过都收口，保证日志里一定有 ci 的终态供轮询判定
