@@ -98,6 +98,16 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
     # 直接在 CI checkout 里比对：线上每个文件的 sha 列表 == git log --follow 的真实历史
     if repo_root:
         import subprocess
+        # 与 build.mjs 的 PATH_RENAMES 一致：「总览」下沉后新路径在旧 sha 上不存在，
+        # 比对时也要回退到旧路径取内容，否则 want 会漏掉整篇历史、误判为不一致。
+        renames = {
+            "人工智能/生成式模型/文生图扩散原理/总览/cn.md":
+                "人工智能/生成式模型/文生图扩散原理/cn.md",
+            "人工智能/生成式模型/文生图扩散原理/总览/en.md":
+                "人工智能/生成式模型/文生图扩散原理/en.md",
+            "人工智能/生成式模型/本地小模型各任务能力评估/总览/cn.md":
+                "人工智能/生成式模型/本地小模型各任务能力评估/cn.md",
+        }
         for file, url in h["files"].items():
             snap = pathlib.Path(repo_root) / "dist" / url.lstrip("/")
             assert snap.exists(), f"缺版本快照 {url}"
@@ -107,9 +117,13 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
                  "--format=%H", "--", "blog/" + file],
                 cwd=repo_root, text=True)
             want = [x for x in out.strip().split("\n") if x]
-            want = [x for x in want if subprocess.run(
-                ["git", "-c", "safe.directory=*", "show", x + ":blog/" + file],
-                cwd=repo_root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0]
+            def has_content(sha, rel):
+                return subprocess.run(
+                    ["git", "-c", "safe.directory=*", "show", sha + ":blog/" + rel],
+                    cwd=repo_root, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL).returncode == 0
+            want = [x for x in want
+                    if has_content(x, file) or has_content(x, renames.get(file, file))]
             assert got == want[:1000], f"{file}: 线上版本列表与真实 git 历史不符（历史查看不全）"
 
     a = load_json(auth_config)

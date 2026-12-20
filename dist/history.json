@@ -8,11 +8,11 @@
     "人工智能/智能体应用/开源智能体/cn.md": "/history/a42af1cfbf79.json",
     "人工智能/生成式模型/Transformer生图与文本生成对比/cn.md": "/history/70148c16faed.json",
     "人工智能/生成式模型/llama-server本地LLM服务/cn.md": "/history/11c322704114.json",
-    "人工智能/生成式模型/文生图扩散原理/cn.md": "/history/645053c09150.json",
-    "人工智能/生成式模型/文生图扩散原理/en.md": "/history/87dffb0a9ad4.json",
+    "人工智能/生成式模型/文生图扩散原理/总览/cn.md": "/history/3468a2a2fba1.json",
+    "人工智能/生成式模型/文生图扩散原理/总览/en.md": "/history/3550e9d6430f.json",
     "人工智能/生成式模型/文生图扩散原理/文本扩散生成/cn.md": "/history/f1e76ccd4083.json",
     "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比/cn.md": "/history/27c408179902.json",
-    "人工智能/生成式模型/本地小模型各任务能力评估/cn.md": "/history/fa2701c4faf0.json",
+    "人工智能/生成式模型/本地小模型各任务能力评估/总览/cn.md": "/history/2436b882f674.json",
     "前端/博客装饰/看板娘组件/cn.md": "/history/8419660b5a7b.json",
     "前端/浏览器机制/scrollRestoration与历史返回/cn.md": "/history/4453fd9de6af.json",
     "前端/网页增强/页内智能体/cn.md": "/history/ba06af5508b2.json",
@@ -25,6 +25,6 @@
     "系统工具/音频处理/audio.cpp跑SVC模型/cn.md": "/history/8a0bfcdd509c.json"
   },
   "warnings": [],
-  "versions_total": 42,
+  "versions_total": 63,
   "files_count": 21
 }

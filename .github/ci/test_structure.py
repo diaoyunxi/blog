@@ -93,19 +93,31 @@ assert '必须 move + save 两步连做' in prompt and '总览' in prompt
 print('PASS move_article 工具说明与第 14 条同步')
 
 # 4) 构建侧：基线例外冻结 + 线上产物一致
-assert 'KNOWN_STRUCTURE_EXCEPTIONS' in build_src and 'validateStructure()' in build_src
+assert 'KNOWN_STRUCTURE_EXCEPTIONS = []' in build_src and 'validateStructure()' in build_src
+assert 'PATH_RENAMES' in build_src and 'gitLogLines' in build_src and 'gitShowAt' in build_src
 assert 'no-file-as-dir' in build_src
 st = json.loads((ROOT / 'dist/structure.json').read_text(encoding='utf-8'))
 assert st['rule'] == 'no-file-as-dir' and st['article_dirs'] > 0
-assert st['violations'] == st['known_exceptions'], '线上 violations 必须与登记例外一致'
-assert len(st['violations']) == 2 and all('生成式模型' in x for x in st['violations'])
-print('PASS 构建基线：2 处存量例外冻结，线上 structure.json 与代码口径一致')
+assert st['violations'] == st['known_exceptions'] == [], '存量「文章当目录」应已全部整理'
+# 两处存量父文章应下沉为「总览」，原目录变纯分类，子文章路径不变
+BLOG = ROOT / 'blog'
+for parent, child in [
+    ('人工智能/生成式模型/文生图扩散原理', '文本扩散生成'),
+    ('人工智能/生成式模型/本地小模型各任务能力评估',
+     'MoE文本模型CPU推理占用Swap与按需加载权重对比'),
+]:
+    d = BLOG / parent
+    assert not (d / 'cn.md').exists() and not (d / 'en.md').exists(), f'{parent} 仍是文章'
+    assert (d / '总览' / 'cn.md').is_file(), f'{parent} 未下沉为总览'
+    assert (d / child / 'cn.md').is_file(), f'{parent}/{child} 子文章被误移'
+print('PASS 构建基线：存量 2 处已下沉为总览，0 例外，structure.json 与代码一致')
 
 # 5) CI 验证部署有结构断言
 vd = (ROOT / '.github/ci/verify_deploy.py').read_text(encoding='utf-8')
 assert 'no-file-as-dir' in vd and '--structure-json' in vd
 wf = (ROOT / '.github/workflows/deploy-worker.yml').read_text(encoding='utf-8')
 assert '/structure.json' in wf and '--structure-json' in wf
-print('PASS CI 验证部署与 workflow 已接入 structure.json 断言')
+assert 'renames' in vd and 'has_content' in vd, 'verify_deploy 缺重命名历史兜底'
+print('PASS CI 验证部署与 workflow 已接入 structure.json 断言、重命名历史兜底')
 
 print('全部通过')

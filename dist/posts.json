@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-19T13:52:04.729Z",
-  "count": 17,
+  "generated": "2026-12-20T16:02:59.430Z",
+  "count": 20,
   "tree": [
     {
       "name": "后端",
@@ -286,8 +286,8 @@
                 "en": null,
                 "meta": "/blog/人工智能/生成式模型/llama-server本地LLM服务/meta.json",
                 "similar": [
-                  "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-                  "人工智能/生成式模型/Transformer生图与文本生成对比"
+                  "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比",
+                  "人工智能/生成式模型/本地小模型各任务能力评估/总览"
                 ]
               },
               "children": [],
@@ -317,32 +317,82 @@
                 "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json",
                 "similar": [
                   "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-                  "人工智能/生成式模型/llama-server本地LLM服务"
+                  "人工智能/生成式模型/本地小模型各任务能力评估/总览"
                 ]
               },
               "children": [],
               "count": 1
             },
             {
+              "name": "本地小模型各任务能力评估",
+              "path": "人工智能/生成式模型/本地小模型各任务能力评估",
+              "post": null,
+              "children": [
+                {
+                  "name": "总览",
+                  "path": "人工智能/生成式模型/本地小模型各任务能力评估/总览",
+                  "post": {
+                    "slug": "人工智能/生成式模型/本地小模型各任务能力评估/总览",
+                    "category": "人工智能 / 生成式模型 / 本地小模型各任务能力评估",
+                    "title": "本地小模型各任务能力评估：i5-13500H + 16GB LPDDR5 笔记本能跑什么",
+                    "date": "2026-12-20",
+                    "tags": [
+                      "本地推理",
+                      "小模型",
+                      "多模态",
+                      "CPU推理"
+                    ],
+                    "summary": "在 i5-13500H + 16GB LPDDR5 笔记本上，按任务维度评估本地模型的实际可用性与速度，主力推荐取该配置能承载的合理上限",
+                    "lang": "zh-CN",
+                    "source_issue": "https://github.com/diaoyunxi/blog/issues/35",
+                    "cn": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/总览/cn.md",
+                    "en": null,
+                    "meta": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/总览/meta.json",
+                    "similar": [
+                      "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比",
+                      "人工智能/生成式模型/文生图扩散原理/文本扩散生成"
+                    ]
+                  },
+                  "children": [],
+                  "count": 1
+                },
+                {
+                  "name": "MoE文本模型CPU推理占用Swap与按需加载权重对比",
+                  "path": "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比",
+                  "post": {
+                    "slug": "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比",
+                    "category": "人工智能 / 生成式模型 / 本地小模型各任务能力评估",
+                    "title": "本地跑文本 AI MoE 稀疏模型时，CPU 推理占用 Swap 与按需加载权重两种方案对比",
+                    "date": "2026-12-20",
+                    "tags": [
+                      "MoE",
+                      "稀疏模型",
+                      "CPU推理",
+                      "Swap",
+                      "mmap",
+                      "llama.cpp"
+                    ],
+                    "summary": "以 llama.cpp 为引擎，对比 CPU 推理 MoE 稀疏模型时「让权重参与 Swap」与「按需加载专家层权重（mmap）」两种策略的机制、速度、稳定性与适用场景",
+                    "lang": "zh-CN",
+                    "source_issue": "https://github.com/diaoyunxi/blog/issues/39",
+                    "cn": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比/cn.md",
+                    "en": null,
+                    "meta": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比/meta.json",
+                    "similar": [
+                      "人工智能/生成式模型/本地小模型各任务能力评估/总览",
+                      "人工智能/生成式模型/llama-server本地LLM服务"
+                    ]
+                  },
+                  "children": [],
+                  "count": 1
+                }
+              ],
+              "count": 2
+            },
+            {
               "name": "文生图扩散原理",
               "path": "人工智能/生成式模型/文生图扩散原理",
-              "post": {
-                "slug": "人工智能/生成式模型/文生图扩散原理",
-                "category": "人工智能 / 生成式模型",
-                "title": "文生图扩散原理",
-                "date": "",
-                "tags": [],
-                "summary": "",
-                "lang": "zh-CN",
-                "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
-                "cn": "/blog/人工智能/生成式模型/文生图扩散原理/cn.md",
-                "en": "/blog/人工智能/生成式模型/文生图扩散原理/en.md",
-                "meta": "/blog/人工智能/生成式模型/文生图扩散原理/meta.json",
-                "similar": [
-                  "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-                  "人工智能/生成式模型/Transformer生图与文本生成对比"
-                ]
-              },
+              "post": null,
               "children": [
                 {
                   "name": "文本扩散生成",
@@ -368,7 +418,30 @@
                     "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json",
                     "similar": [
                       "人工智能/生成式模型/Transformer生图与文本生成对比",
-                      "人工智能/生成式模型/文生图扩散原理"
+                      "人工智能/生成式模型/文生图扩散原理/总览"
+                    ]
+                  },
+                  "children": [],
+                  "count": 1
+                },
+                {
+                  "name": "总览",
+                  "path": "人工智能/生成式模型/文生图扩散原理/总览",
+                  "post": {
+                    "slug": "人工智能/生成式模型/文生图扩散原理/总览",
+                    "category": "人工智能 / 生成式模型 / 文生图扩散原理",
+                    "title": "总览",
+                    "date": "",
+                    "tags": [],
+                    "summary": "",
+                    "lang": "zh-CN",
+                    "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
+                    "cn": "/blog/人工智能/生成式模型/文生图扩散原理/总览/cn.md",
+                    "en": "/blog/人工智能/生成式模型/文生图扩散原理/总览/en.md",
+                    "meta": "/blog/人工智能/生成式模型/文生图扩散原理/总览/meta.json",
+                    "similar": [
+                      "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
+                      "人工智能/生成式模型/本地小模型各任务能力评估/总览"
                     ]
                   },
                   "children": [],
@@ -378,7 +451,7 @@
               "count": 2
             }
           ],
-          "count": 4
+          "count": 6
         },
         {
           "name": "智能体应用",
@@ -481,7 +554,7 @@
           "count": 4
         }
       ],
-      "count": 8
+      "count": 10
     },
     {
       "name": "系统工具",
@@ -509,8 +582,45 @@
                 "en": null,
                 "meta": "/blog/系统工具/包管理器/进阶包工具原理/meta.json",
                 "similar": [
-                  "系统工具/游戏谱面/自制谱规范",
-                  "前端/浏览器机制/scrollRestoration与历史返回"
+                  "系统工具/音频处理/audio.cpp跑SVC模型",
+                  "系统工具/游戏谱面/自制谱规范"
+                ]
+              },
+              "children": [],
+              "count": 1
+            }
+          ],
+          "count": 1
+        },
+        {
+          "name": "音频处理",
+          "path": "系统工具/音频处理",
+          "post": null,
+          "children": [
+            {
+              "name": "audio.cpp跑SVC模型",
+              "path": "系统工具/音频处理/audio.cpp跑SVC模型",
+              "post": {
+                "slug": "系统工具/音频处理/audio.cpp跑SVC模型",
+                "category": "系统工具 / 音频处理",
+                "title": "本地如何通过 audio.cpp 跑 SVC 模型",
+                "date": "2026-12-20",
+                "tags": [
+                  "audio.cpp",
+                  "SVC",
+                  "音频推理",
+                  "ggml",
+                  "本地AI"
+                ],
+                "summary": "本地通过 audio.cpp 跑 SVC 模型：环境准备、SVC 任务定位、下载与转换模型、CLI 与 WebUI 两种跑法、参数调优与排查。",
+                "lang": "zh-CN",
+                "source_issue": "https://github.com/diaoyunxi/blog/issues/34",
+                "cn": "/blog/系统工具/音频处理/audio.cpp跑SVC模型/cn.md",
+                "en": null,
+                "meta": "/blog/系统工具/音频处理/audio.cpp跑SVC模型/meta.json",
+                "similar": [
+                  "系统工具/包管理器/进阶包工具原理",
+                  "系统工具/游戏谱面/自制谱规范"
                 ]
               },
               "children": [],
@@ -540,8 +650,8 @@
                 "en": null,
                 "meta": "/blog/系统工具/游戏谱面/自制谱规范/meta.json",
                 "similar": [
-                  "系统工具/包管理器/进阶包工具原理",
-                  "前端/浏览器机制/scrollRestoration与历史返回"
+                  "系统工具/音频处理/audio.cpp跑SVC模型",
+                  "系统工具/包管理器/进阶包工具原理"
                 ]
               },
               "children": [],
@@ -551,10 +661,79 @@
           "count": 1
         }
       ],
-      "count": 2
+      "count": 3
     }
   ],
   "posts": [
+    {
+      "slug": "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比",
+      "category": "人工智能 / 生成式模型 / 本地小模型各任务能力评估",
+      "title": "本地跑文本 AI MoE 稀疏模型时，CPU 推理占用 Swap 与按需加载权重两种方案对比",
+      "date": "2026-12-20",
+      "tags": [
+        "MoE",
+        "稀疏模型",
+        "CPU推理",
+        "Swap",
+        "mmap",
+        "llama.cpp"
+      ],
+      "summary": "以 llama.cpp 为引擎，对比 CPU 推理 MoE 稀疏模型时「让权重参与 Swap」与「按需加载专家层权重（mmap）」两种策略的机制、速度、稳定性与适用场景",
+      "lang": "zh-CN",
+      "source_issue": "https://github.com/diaoyunxi/blog/issues/39",
+      "cn": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比/cn.md",
+      "en": null,
+      "meta": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比/meta.json",
+      "similar": [
+        "人工智能/生成式模型/本地小模型各任务能力评估/总览",
+        "人工智能/生成式模型/llama-server本地LLM服务"
+      ]
+    },
+    {
+      "slug": "人工智能/生成式模型/本地小模型各任务能力评估/总览",
+      "category": "人工智能 / 生成式模型 / 本地小模型各任务能力评估",
+      "title": "本地小模型各任务能力评估：i5-13500H + 16GB LPDDR5 笔记本能跑什么",
+      "date": "2026-12-20",
+      "tags": [
+        "本地推理",
+        "小模型",
+        "多模态",
+        "CPU推理"
+      ],
+      "summary": "在 i5-13500H + 16GB LPDDR5 笔记本上，按任务维度评估本地模型的实际可用性与速度，主力推荐取该配置能承载的合理上限",
+      "lang": "zh-CN",
+      "source_issue": "https://github.com/diaoyunxi/blog/issues/35",
+      "cn": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/总览/cn.md",
+      "en": null,
+      "meta": "/blog/人工智能/生成式模型/本地小模型各任务能力评估/总览/meta.json",
+      "similar": [
+        "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比",
+        "人工智能/生成式模型/文生图扩散原理/文本扩散生成"
+      ]
+    },
+    {
+      "slug": "系统工具/音频处理/audio.cpp跑SVC模型",
+      "category": "系统工具 / 音频处理",
+      "title": "本地如何通过 audio.cpp 跑 SVC 模型",
+      "date": "2026-12-20",
+      "tags": [
+        "audio.cpp",
+        "SVC",
+        "音频推理",
+        "ggml",
+        "本地AI"
+      ],
+      "summary": "本地通过 audio.cpp 跑 SVC 模型：环境准备、SVC 任务定位、下载与转换模型、CLI 与 WebUI 两种跑法、参数调优与排查。",
+      "lang": "zh-CN",
+      "source_issue": "https://github.com/diaoyunxi/blog/issues/34",
+      "cn": "/blog/系统工具/音频处理/audio.cpp跑SVC模型/cn.md",
+      "en": null,
+      "meta": "/blog/系统工具/音频处理/audio.cpp跑SVC模型/meta.json",
+      "similar": [
+        "系统工具/包管理器/进阶包工具原理",
+        "系统工具/游戏谱面/自制谱规范"
+      ]
+    },
     {
       "slug": "人工智能/生成式模型/Transformer生图与文本生成对比",
       "category": "人工智能 / 生成式模型",
@@ -576,7 +755,7 @@
       "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json",
       "similar": [
         "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-        "人工智能/生成式模型/llama-server本地LLM服务"
+        "人工智能/生成式模型/本地小模型各任务能力评估/总览"
       ]
     },
     {
@@ -600,7 +779,7 @@
       "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json",
       "similar": [
         "人工智能/生成式模型/Transformer生图与文本生成对比",
-        "人工智能/生成式模型/文生图扩散原理"
+        "人工智能/生成式模型/文生图扩散原理/总览"
       ]
     },
     {
@@ -669,8 +848,8 @@
       "en": null,
       "meta": "/blog/人工智能/生成式模型/llama-server本地LLM服务/meta.json",
       "similar": [
-        "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-        "人工智能/生成式模型/Transformer生图与文本生成对比"
+        "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比",
+        "人工智能/生成式模型/本地小模型各任务能力评估/总览"
       ]
     },
     {
@@ -765,20 +944,20 @@
       ]
     },
     {
-      "slug": "人工智能/生成式模型/文生图扩散原理",
-      "category": "人工智能 / 生成式模型",
-      "title": "文生图扩散原理",
+      "slug": "人工智能/生成式模型/文生图扩散原理/总览",
+      "category": "人工智能 / 生成式模型 / 文生图扩散原理",
+      "title": "总览",
       "date": "",
       "tags": [],
       "summary": "",
       "lang": "zh-CN",
       "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
-      "cn": "/blog/人工智能/生成式模型/文生图扩散原理/cn.md",
-      "en": "/blog/人工智能/生成式模型/文生图扩散原理/en.md",
-      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/meta.json",
+      "cn": "/blog/人工智能/生成式模型/文生图扩散原理/总览/cn.md",
+      "en": "/blog/人工智能/生成式模型/文生图扩散原理/总览/en.md",
+      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/总览/meta.json",
       "similar": [
         "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-        "人工智能/生成式模型/Transformer生图与文本生成对比"
+        "人工智能/生成式模型/本地小模型各任务能力评估/总览"
       ]
     },
     {
@@ -862,8 +1041,8 @@
       "en": null,
       "meta": "/blog/系统工具/包管理器/进阶包工具原理/meta.json",
       "similar": [
-        "系统工具/游戏谱面/自制谱规范",
-        "前端/浏览器机制/scrollRestoration与历史返回"
+        "系统工具/音频处理/audio.cpp跑SVC模型",
+        "系统工具/游戏谱面/自制谱规范"
       ]
     },
     {
@@ -879,8 +1058,8 @@
       "en": null,
       "meta": "/blog/系统工具/游戏谱面/自制谱规范/meta.json",
       "similar": [
-        "系统工具/包管理器/进阶包工具原理",
-        "前端/浏览器机制/scrollRestoration与历史返回"
+        "系统工具/音频处理/audio.cpp跑SVC模型",
+        "系统工具/包管理器/进阶包工具原理"
       ]
     }
   ]

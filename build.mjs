@@ -455,6 +455,15 @@ const MAX_VERSIONS_PER_FILE = 1000;
 const REPO = (process.env.GITHUB_REPOSITORY || process.env.DEPLOY_REPOSITORY || "diaoyunxi/blog").trim();
 const RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/";
 
+// 「总览」下沉时的新旧路径映射：新路径在移动提交之前的 sha 上不存在，
+// 取历史列表/内容时回退到旧路径，避免整理存量后版本历史凭空少一批提交。
+// 相对 blog/ 的路径为键，值为移动前的旧路径。
+const PATH_RENAMES = {
+  "人工智能/生成式模型/文生图扩散原理/总览/cn.md": "人工智能/生成式模型/文生图扩散原理/cn.md",
+  "人工智能/生成式模型/文生图扩散原理/总览/en.md": "人工智能/生成式模型/文生图扩散原理/en.md",
+  "人工智能/生成式模型/本地小模型各任务能力评估/总览/cn.md": "人工智能/生成式模型/本地小模型各任务能力评估/cn.md",
+};
+
 function httpGet(url, asJson) {
   // 同步取自 GitHub：优先用 Actions 的 GITHUB_TOKEN 提配额，无 token 时匿名（公开仓库可读）
   const token = (process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "").trim();
@@ -500,6 +509,33 @@ function rawAt(sha, repoPath) {
   return httpGet(RAW_BASE + sha + "/" + parts, false);
 }
 
+function gitLogLines(repoPath) {
+  const fmt = "--format=%H%x09%cI%x09%s";
+  try {
+    const out = gitOut(["log", "--follow", "--full-history", fmt, "--", repoPath]).trim();
+    if (out) return out.split("\n").filter(Boolean);
+  } catch (_) { /* 下面回退旧路径 */ }
+  // 本地沙盒 HEAD 尚不含移动提交时，新路径的 git log 为空 → 用旧路径取完整历史
+  const rel = repoPath.replace(/^blog\//, "");
+  const old = PATH_RENAMES[rel];
+  if (old) {
+    try {
+      return gitOut(["log", "--follow", "--full-history", fmt, "--", "blog/" + old])
+        .trim().split("\n").filter(Boolean);
+    } catch (_) { /* ignore */ }
+  }
+  return [];
+}
+
+function gitShowAt(sha, repoPath) {
+  try { return gitOut(["show", sha + ":" + repoPath]); }
+  catch (_) {
+    const old = PATH_RENAMES[repoPath.replace(/^blog\//, "")];
+    if (old) { try { return gitOut(["show", sha + ":blog/" + old]); } catch (_) { /* ignore */ } }
+  }
+  return null;
+}
+
 function historyKey(file) {
   return createHash("sha1").update(file).digest("hex").slice(0, 12);
 }
@@ -534,8 +570,7 @@ function buildHistory() {
     let lines = [];
     try {
       // --full-history 把合并提交也纳入；--follow 跟随重命名；最新在前
-      lines = gitOut(["log", "--follow", "--full-history", "--format=%H%x09%cI%x09%s", "--", repoPath])
-        .trim().split("\n").filter(Boolean);
+      lines = gitLogLines(repoPath);
     } catch (e) {
       index.warnings.push("无法读取 " + repoPath + " 的 git 历史：" + String(e.message || e).slice(0, 160));
     }
@@ -563,8 +598,8 @@ function buildHistory() {
         try { content = rawAt(sha, repoPath); }
         catch (_) { continue; } // 该提交不存在此路径（删除/重命名前）时跳过
       } else {
-        try { content = gitOut(["show", sha + ":" + repoPath]); }
-        catch (_) { continue; } // 删除提交 / 重命名前旧路径等无内容可展示
+        content = gitShowAt(sha, repoPath);
+        if (content === null) continue; // 删除提交 / 重命名前旧路径等无内容可展示
       }
       versions.push({
         sha, short: sha.slice(0, 7), date: date || "",
@@ -588,11 +623,8 @@ function buildHistory() {
 
 /* ---------- 目录结构校验：禁止「一个文件作为一个目录」 ---------- */
 // 一个目录要么是文章（含 cn.md/en.md、下面不再有子文章），要么是纯分类。
-// 存量 2 处历史遗留例外登记在此，只做冻结不再增加；新增违规直接让构建失败。
-const KNOWN_STRUCTURE_EXCEPTIONS = [
-  "人工智能/生成式模型/文生图扩散原理",
-  "人工智能/生成式模型/本地小模型各任务能力评估",
-];
+// 存量已按「总览」下沉整理完毕，例外列表为空；任何新增违规直接让构建失败。
+const KNOWN_STRUCTURE_EXCEPTIONS = [];
 
 function validateStructure() {
   const articleDirs = new Set();

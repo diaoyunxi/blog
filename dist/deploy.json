@@ -1,10 +1,10 @@
 {
-  "sha": "dev",
-  "short": "dev",
-  "deployed_at": "local-snapshot",
+  "sha": "4f0cb76ca9c69c827c5014edccdbf2a2a4d14e8d",
+  "short": "4f0cb76",
+  "deployed_at": "2026-12-20T16:02:58.705Z",
   "repository": "diaoyunxi/blog",
   "run_id": "",
   "run_number": "",
   "workflow": "",
-  "note": "dist 本地快照占位；CI 构建时由 build.mjs 用 GITHUB_SHA 覆盖为真实部署提交"
+  "note": "由 deploy-worker.yml 构建写入；CI 站点自检据此确认线上产物与本次提交一致"
 }

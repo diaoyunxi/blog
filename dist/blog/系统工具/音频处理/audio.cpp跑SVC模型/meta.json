@@ -1,0 +1,17 @@
+{
+  "slug": "系统工具/音频处理/audio.cpp跑SVC模型",
+  "title": "本地如何通过 audio.cpp 跑 SVC 模型",
+  "date": "2026-12-20",
+  "lang": "zh-CN",
+  "tags": [
+    "audio.cpp",
+    "SVC",
+    "音频推理",
+    "ggml",
+    "本地AI"
+  ],
+  "summary": "本地通过 audio.cpp 跑 SVC 模型：环境准备、SVC 任务定位、下载与转换模型、CLI 与 WebUI 两种跑法、参数调优与排查。",
+  "source_issue": "https://github.com/diaoyunxi/blog/issues/34",
+  "cn": "/blog/系统工具/音频处理/audio.cpp跑SVC模型/cn.md",
+  "en": null
+}
