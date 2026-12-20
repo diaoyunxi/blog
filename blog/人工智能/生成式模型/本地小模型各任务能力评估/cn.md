@@ -1,17 +1,17 @@
 ---
-title: 本地小模型各任务能力评估：i5-13500 + 16GB LPDDR5 笔记本能跑什么
+title: 本地小模型各任务能力评估：i5-13500H + 16GB LPDDR5 笔记本能跑什么
 date: 2026-12-20
 lang: zh-CN
 tags: [本地推理, 小模型, 多模态, CPU推理]
-summary: 在 i5-13500 + 16GB LPDDR5 笔记本上，按任务维度评估本地模型的实际可用性与速度，主力推荐取该配置能承载的合理上限
+summary: 在 i5-13500H + 16GB LPDDR5 笔记本上，按任务维度评估本地模型的实际可用性与速度，主力推荐取该配置能承载的合理上限
 source_issue: https://github.com/diaoyunxi/blog/issues/35
 ---
 
-## 针对配置：Intel Core i5-13500，4P+8E 核，Iris Xe，16GB LPDDR5
+## 针对配置：Intel Core i5-13500H，4P+8E 核，Iris Xe，16GB LPDDR5
 
 本文所有速度预估均基于以下硬件基准：
 
-- CPU：Intel Core i5-13500（12 核 16 线程，4 个 P 核 + 8 个 E 核，P 核睿频 1.5–4.6 GHz，全核约 3.5 GHz）
+- CPU：Intel Core i5-13500H（12 核 16 线程，4 个 P 核 + 8 个 E 核，P 核睿频 1.5–4.6 GHz，全核约 3.5 GHz）
 - 核显：Intel Iris Xe（80 个 EU，峰值算力约 1.5 TFLOPS FP32，可被 ONNX Runtime DirectML 或 IPEX 使用）
 - 内存：16 GB LPDDR5（双通道，峰值带宽约 51.2 GB/s，实际有效吞吐约 40–45 GB/s）
 - 存储：NVMe SSD（对模型加载影响大，对推理速度影响较小）
@@ -91,7 +91,7 @@ feats = so.run(None, {"pixel_values": np.random.randn(1,3,224,224).astype("float
 
 ### Audio-Text-to-Text
 
-该任务要求模型能听音频并输出文本。本地可用的主力方案是 **faster-whisper medium（~750M 参数，int8）** 做语音转文字，再拼接 **Qwen3-8B（Q4_K_M，~5GB）** 做文本问答。Whisper medium int8 在 i5-13500 上多线程（12 核全开）约 3–5× 实时，一段 1 分钟中文语音约 12–20 秒转写；若追求更低延迟可退回 **small（~250M int8，6–10× 实时）** 作降级。**不建议**在本配置上跑 Whisper large-v3（float32 需 6GB 以上、转写慢 5–10 倍），除非改用 int8 量化并压缩上下文。
+该任务要求模型能听音频并输出文本。本地可用的主力方案是 **faster-whisper medium（~750M 参数，int8）** 做语音转文字，再拼接 **Qwen3-8B（Q4_K_M，~5GB）** 做文本问答。Whisper medium int8 在 i5-13500H 上多线程（12 核全开）约 3–5× 实时，一段 1 分钟中文语音约 12–20 秒转写；若追求更低延迟可退回 **small（~250M int8，6–10× 实时）** 作降级。**不建议**在本配置上跑 Whisper large-v3（float32 需 6GB 以上、转写慢 5–10 倍），除非改用 int8 量化并压缩上下文。
 
 ### Image-Text-to-Text
 
@@ -175,7 +175,7 @@ Audio-to-Audio（语音转换等）本地无实用方案。**Audio Classificatio
 
 ### Tabular Classification / Tabular Regression / Time Series Forecasting
 
-推荐 **CatBoost（轻量模式，内存 <200MB）** 或 **LightGBM（~50MB 内存）**，在 i5-13500 上训练 10 万行 × 100 列数据集约 10–30 秒，推理单行 <1ms，每秒可处理 1000+ 行，完全实用。Time Series Forecasting 推荐 **Prophet（~10MB）** 或 **AutoARIMA**，单序列 1 年数据预测约 1–3 秒。**这些任务 CPU 完全无压力，是当前配置上最"免费"的 AI 能力。**
+推荐 **CatBoost（轻量模式，内存 <200MB）** 或 **LightGBM（~50MB 内存）**，在 i5-13500H 上训练 10 万行 × 100 列数据集约 10–30 秒，推理单行 <1ms，每秒可处理 1000+ 行，完全实用。Time Series Forecasting 推荐 **Prophet（~10MB）** 或 **AutoARIMA**，单序列 1 年数据预测约 1–3 秒。**这些任务 CPU 完全无压力，是当前配置上最"免费"的 AI 能力。**
 
 ---
 
@@ -185,7 +185,7 @@ Audio-to-Audio（语音转换等）本地无实用方案。**Audio Classificatio
 
 ---
 
-## 速度预估汇总表（i5-13500，16GB LPDDR5，CPU 多线程）
+## 速度预估汇总表（i5-13500H，16GB LPDDR5，CPU 多线程）
 
 主力列取本配置能跑满的上限，降级列仅在内存被占满时启用。
 
