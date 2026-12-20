@@ -79,6 +79,7 @@
         historyDiffTitle: "版本对比",
         historyIdentical: "两个版本内容完全一致",
         historyClose: "关闭",
+        historyBack: "返回当前版本",
         submitFailed: "提交失败",
         progressRunning: "运行中",
         progressDone: "已完成",
@@ -186,6 +187,7 @@
         historyDiffTitle: "Version diff",
         historyIdentical: "These two versions are identical",
         historyClose: "Close",
+        historyBack: "Back to current",
         submitFailed: "Submit failed",
         progressRunning: "Running",
         progressDone: "Done",
@@ -885,6 +887,8 @@
 
         // 正文区
         html += '<div class="article-body">';
+        // 版本历史视图：与当前正文同处文章界面，切换时互相隐藏，不另开窗口
+        html += '<div class="history-view" id="history-view" hidden></div>';
         html += '<div class="prose" id="prose"></div>';
 
         // 互动区（需求④⑤）：点赞 + 评论，数据来自 /blog/<slug>/interactions.json
@@ -964,30 +968,65 @@
   }
 
   /* ---------- 文章版本历史：构建时静态索引 + A/B 并排对比 ---------- */
-  function openHistoryModal(title, bodyHtml) {
-    var overlay = document.getElementById("history-overlay");
-    var h = document.getElementById("history-modal-title");
-    var body = document.getElementById("history-modal-body");
-    if (!overlay || !h || !body) return;
-    h.textContent = title;
-    body.innerHTML = bodyHtml;
-    overlay.hidden = false;
-  }
-  function closeHistoryModal() {
-    var overlay = document.getElementById("history-overlay");
-    if (overlay) overlay.hidden = true;
-  }
-  (function bindHistoryModal() {
-    var overlay = document.getElementById("history-overlay");
-    var close = document.getElementById("history-modal-close");
-    if (close) close.addEventListener("click", closeHistoryModal);
-    if (overlay) overlay.addEventListener("click", function (e) {
-      if (e.target === overlay) closeHistoryModal();
+  // 不另开弹窗：单版本 / 双栏对比都直接显示在文章界面内，
+  // 隐藏当前正文与互动区，用「返回当前版本」恢复。
+  var HISTORY_HIDE_IDS = ["prose", "interactions", "guess-next"];
+  function historyViewEl() { return document.getElementById("history-view"); }
+
+  function showHistoryView(label, innerHtml) {
+    var view = historyViewEl();
+    if (!view) return;
+    // 记录各区块原本的 hidden 状态，恢复时不能把本来就空的区块（如无相似文章的猜你想看）显示出来
+    var prev = {};
+    HISTORY_HIDE_IDS.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) { prev[id] = el.hidden; el.hidden = true; }
     });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && overlay && !overlay.hidden) closeHistoryModal();
+    var nav = document.querySelector(".post-nav");
+    if (nav) { prev["__post_nav"] = nav.hidden; nav.hidden = true; }
+    view.dataset.prevHidden = JSON.stringify(prev);
+    var side = document.getElementById("article-side");
+    if (side) side.innerHTML = "";
+    view.innerHTML = '<div class="history-view__bar">'
+      + '<span class="history-view__label">' + esc(label) + "</span>"
+      + '<button type="button" class="history-view__back" id="history-view-back">'
+      + esc(t("historyBack")) + "</button></div>"
+      + '<div class="history-view__content">' + innerHtml + "</div>";
+    view.hidden = false;
+    var back = document.getElementById("history-view-back");
+    if (back) back.addEventListener("click", restoreCurrentView);
+    window.scrollTo(0, 0);
+    updateProgress();
+  }
+
+  function restoreCurrentView() {
+    var view = historyViewEl();
+    var prev = {};
+    if (view) {
+      try { prev = JSON.parse(view.dataset.prevHidden || "{}"); } catch (_) { prev = {}; }
+      view.hidden = true;
+      view.innerHTML = "";
+      delete view.dataset.prevHidden;
+    }
+    HISTORY_HIDE_IDS.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = !!prev[id];
     });
-  })();
+    var prose = document.getElementById("prose");
+    if (prose) prose.hidden = false;
+    var nav = document.querySelector(".post-nav");
+    if (nav) nav.hidden = !!prev["__post_nav"];
+    // 目录按恢复后的正文重建
+    if (prose) {
+      var side = document.getElementById("article-side");
+      if (side) {
+        side.innerHTML = renderToc(buildToc(prose));
+        syncTocOpen();
+        bindToc(prose, side);
+      }
+    }
+    updateProgress();
+  }
 
   // 行级 LCS 对齐：返回 [{a, b, changed}]，a/b 为 null 表示另一侧缺行
   function diffRows(aLines, bLines) {
@@ -1098,8 +1137,18 @@
       if (!v) return;
       var act = btn.getAttribute("data-act");
       if (act === "view") {
-        openHistoryModal(t("historyVersionAt") + " " + v.short + " · " + String(v.date || "").slice(0, 10),
-          '<article class="prose">' + renderMarkdown(v.content || "") + "</article>");
+        panel.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        showHistoryView(t("historyVersionAt") + " " + v.short + " · " + String(v.date || "").slice(0, 10),
+          '<article class="prose" id="history-prose">' + renderMarkdown(v.content || "") + "</article>");
+        // 复用站点正文装饰（代码高亮 / 公式 / 外链），目录同步到该版本
+        var hp = document.getElementById("history-prose");
+        if (hp) {
+          decorateProse(hp);
+          highlightAndMath(hp);
+          var side = document.getElementById("article-side");
+          if (side) { side.innerHTML = renderToc(buildToc(hp)); syncTocOpen(); bindToc(hp, side); }
+        }
         return;
       }
       if (act === "a") pickA = v.sha;
@@ -1110,7 +1159,10 @@
     cmpBtn.addEventListener("click", function () {
       var va = bySha(pickA), vb = bySha(pickB);
       if (!va || !vb) return;
-      openHistoryModal(t("historyDiffTitle") + " " + va.short + " → " + vb.short, renderSideBySide(va, vb));
+      panel.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      showHistoryView(t("historyDiffTitle") + " " + va.short + " → " + vb.short,
+        renderSideBySide(va, vb));
     });
 
     // 静态索引：dist/history.json → 该文件的版本快照（构建时由 git log --follow 生成）

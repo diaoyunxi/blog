@@ -32,6 +32,13 @@ def main():
             else:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dst)
+        # 临时工作区建一个最小 git 仓库，让 buildHistory() 能读到真实版本历史
+        # （否则 git 读取失败会写 warnings，CI 验证部署会据此判定「历史不全」）
+        run(['git', 'init', '-q'], cwd=work)
+        run(['git', '-c', 'user.name=T', '-c', 'user.email=t@t', 'add', '-A'], cwd=work)
+        r0 = run(['git', '-c', 'user.name=T', '-c', 'user.email=t@t',
+                  'commit', '-q', '-m', 'init'], cwd=work)
+        assert r0.returncode == 0, r0.stdout + r0.stderr
         env = dict(os.environ, GITHUB_SHA=SHA, GITHUB_REPOSITORY='diaoyunxi/blog',
                    GITHUB_RUN_ID='991', GITHUB_RUN_NUMBER='77',
                    GITHUB_WORKFLOW='Deploy to Cloudflare Workers')
@@ -223,6 +230,46 @@ def main():
         r = run(cmd)
         assert r.returncode == 1 and '版本历史索引' in r.stdout
         print('PASS 线上缺版本历史索引 → 验证失败')
+
+        # 版本历史索引有告警（git 读取失败/截断）必须被挡下
+        hpath = work / 'dist/history.json'
+        hdata = json.loads(hpath.read_text(encoding='utf-8'))
+        warn_hist = work / 'warn-history.json'
+        warn_hist.write_text(json.dumps(dict(hdata, warnings=['浅克隆：读不到 git 历史'])), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(hpath))] = str(warn_hist)
+        r = run(cmd)
+        assert r.returncode == 1 and '告警' in r.stdout
+        print('PASS 线上版本历史索引有告警 → 验证失败（防静默变空）')
+
+        # 版本数不足同样被挡下
+        empty_hist = work / 'empty-history.json'
+        empty_hist.write_text(json.dumps(dict(hdata, files_count=0, versions_total=0)), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(hpath))] = str(empty_hist)
+        r = run(cmd)
+        assert r.returncode == 1 and '历史查看不全' in r.stdout
+        print('PASS 线上版本历史索引为空 → 验证失败')
+
+        # 弹窗版历史视图必须被挡下（要求直接显示在原界面）
+        old_hist_js = work / 'old-history-app.js'
+        old_hist_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+                               'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
+                               'ensureStrictTilde; strictTilde; '
+                               'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
+                               'BlogGh.liveInteraction; BlogGh.progressDecision; ci: "unknown"; '
+                               'BlogGh.botFeedback; mentionTitle; linkMentions; interactionDirect; '
+                               'initHistory; diffRows; history-compare; openHistoryModal', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(old_hist_js)
+        r = run(cmd)
+        assert r.returncode == 1 and '弹窗版' in r.stdout
+        print('PASS 线上仍是弹窗版历史视图 → 验证失败')
+
+        # 带 --repo-root 时逐文件比对线上 sha 列表与真实 git 历史
+        r = run(base + ['--repo-root', str(work)])
+        assert r.returncode == 0, r.stdout + r.stderr
+        print('PASS --repo-root 逐文件比对线上版本列表与真实 git 历史')
 
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
         auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')

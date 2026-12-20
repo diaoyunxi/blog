@@ -448,14 +448,16 @@ function buildMentions(posts) {
 // 对每个 cn.md / en.md 用 `git log --follow` 取「该文件所有有变更的提交」，
 // 再用 `git show <sha>:<path>` 把那一版的完整 md 原文（含 front matter）快照下来。
 // 运行时不访问 GitHub API：前端读 dist/history.json 索引与 dist/history/<hash>.json。
-const MAX_VERSIONS_PER_FILE = 100;
+const MAX_VERSIONS_PER_FILE = 1000;
 
 function historyKey(file) {
   return createHash("sha1").update(file).digest("hex").slice(0, 12);
 }
 
 function gitOut(args, opts) {
-  return execFileSync("git", args, Object.assign(
+  // -c safe.directory=* 兜底：CI 容器/build 进程与 checkout 目录属主不同时，
+  // git 会报 "dubious ownership"，静默降级会让版本列表直接变成空的（历史查看不全）。
+  return execFileSync("git", ["-c", "safe.directory=*"].concat(args), Object.assign(
     { cwd: ROOT, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }, opts || {}
   ));
 }
@@ -468,18 +470,28 @@ function historyFiles() {
 
 function buildHistory() {
   // 不含时间戳：索引内容由 git 历史决定，快照需保持确定性
-  const index = { v: 1, note: "构建时由 git log --follow 生成的文章版本历史索引", files: {} };
+  const index = {
+    v: 1,
+    note: "构建时由 git log --follow --full-history 生成的文章版本历史索引",
+    files: {}, warnings: [], versions_total: 0, files_count: 0,
+  };
   const dir = join(DIST, "history");
   mkdirSync(dir, { recursive: true });
-  let versionsTotal = 0;
   for (const file of historyFiles()) {
     const repoPath = "blog/" + file;
     let lines = [];
     try {
-      lines = gitOut(["log", "--follow", "--format=%H%x09%cI%x09%s", "--", repoPath])
-        .trim().split("\n").filter(Boolean).slice(0, MAX_VERSIONS_PER_FILE);
-    } catch (_) {
-      continue; // 非 git 仓库 / 浅克隆时静默降级，不影响构建
+      // --full-history 把合并提交也纳入；--follow 跟随重命名；--reverse 交给前端保持最新在前
+      lines = gitOut(["log", "--follow", "--full-history", "--format=%H%x09%cI%x09%s", "--", repoPath])
+        .trim().split("\n").filter(Boolean);
+    } catch (e) {
+      // 非 git 仓库 / 浅克隆等：明确记 warning，CI 验证部署会据此失败，不再静默变空
+      index.warnings.push("无法读取 " + repoPath + " 的 git 历史：" + String(e.message || e).slice(0, 160));
+      continue;
+    }
+    if (lines.length > MAX_VERSIONS_PER_FILE) {
+      index.warnings.push(repoPath + " 历史超过 " + MAX_VERSIONS_PER_FILE + " 条，已截断");
+      lines = lines.slice(0, MAX_VERSIONS_PER_FILE);
     }
     const versions = [];
     for (const line of lines) {
@@ -487,20 +499,28 @@ function buildHistory() {
       if (!sha || !/^[0-9a-f]{40}$/.test(sha)) continue;
       let content = "";
       try { content = gitOut(["show", sha + ":" + repoPath]); }
-      catch (_) { continue; } // 删除提交等拿不到内容的版本跳过
+      catch (_) {
+        // 删除提交 / 重命名前旧路径等拿不到内容的版本无内容可展示，跳过
+        continue;
+      }
       versions.push({
         sha, short: sha.slice(0, 7), date: date || "",
         message: rest.join("\t").slice(0, 200), content,
       });
     }
-    if (!versions.length) continue;
+    if (!versions.length) {
+      index.warnings.push(repoPath + " 未取到任何含内容的版本");
+      continue;
+    }
     const name = historyKey(file) + ".json";
     writeFileSync(join(dir, name), JSON.stringify({ v: 1, file, versions }, null, 0), "utf8");
     index.files[file] = "/history/" + name;
-    versionsTotal += versions.length;
+    index.versions_total += versions.length;
   }
+  index.files_count = Object.keys(index.files).length;
+  if (index.warnings.length) console.warn("⚠️ 版本历史索引告警：\n  " + index.warnings.join("\n  "));
   writeFileSync(join(DIST, "history.json"), JSON.stringify(index, null, 2) + "\n", "utf8");
-  return { files: Object.keys(index.files).length, versions: versionsTotal };
+  return { files: index.files_count, versions: index.versions_total, warnings: index.warnings.length };
 }
 
 /* ---------- 主流程 ---------- */

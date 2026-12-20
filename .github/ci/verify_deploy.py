@@ -15,7 +15,8 @@ def load_json(path):
         return json.load(f)
 
 
-def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js, mentions_json, history_json):
+def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
+           mentions_json, history_json, repo_root=""):
     short = sha[:7]
     d = load_json(deploy_json)
     assert d.get("sha") == sha, f"线上 deploy.json sha={d.get('sha')}，期望 {sha}"
@@ -66,12 +67,35 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js, mention
         "线上 gh-api.js 缺上游作者本人直写修复"
     assert "interactionDirect" in js, \
         "线上 app.js 缺上游作者本人直写文案"
-    # 标题右侧版本历史下拉 + A/B 并排对比必须已上线
+    # 标题右侧版本历史下拉 + A/B 并排对比必须已上线，且不能是弹窗版
     assert "initHistory" in js and "diffRows" in js and "history-compare" in js, \
         "线上 app.js 缺文章版本历史下拉与对比逻辑"
+    assert "showHistoryView" in js and "restoreCurrentView" in js and "history-view" in js, \
+        "线上 app.js 仍是弹窗版历史视图（应直接显示在文章界面内）"
+    assert "openHistoryModal" not in js, "线上 app.js 残留历史弹窗逻辑"
     h = load_json(history_json)
     assert h.get("v") == 1 and isinstance(h.get("files"), dict), \
         "线上 history.json 不是构建时生成的版本历史索引"
+    # 完整性：构建时任何 git 读取失败都必须告警，不能静默给出不全的下拉
+    assert not h.get("warnings"), "线上版本历史索引存在告警：" + str(h.get("warnings"))[:300]
+    assert h.get("files_count", 0) > 0 and h.get("versions_total", 0) >= h["files_count"], \
+        "线上版本历史索引为空或版本数不足（历史查看不全）"
+    # 直接在 CI checkout 里比对：线上每个文件的 sha 列表 == git log --follow 的真实历史
+    if repo_root:
+        import subprocess
+        for file, url in h["files"].items():
+            snap = pathlib.Path(repo_root) / "dist" / url.lstrip("/")
+            assert snap.exists(), f"缺版本快照 {url}"
+            got = [v["sha"] for v in load_json(snap).get("versions", [])]
+            out = subprocess.check_output(
+                ["git", "-c", "safe.directory=*", "log", "--follow", "--full-history",
+                 "--format=%H", "--", "blog/" + file],
+                cwd=repo_root, text=True)
+            want = [x for x in out.strip().split("\n") if x]
+            want = [x for x in want if subprocess.run(
+                ["git", "-c", "safe.directory=*", "show", x + ":blog/" + file],
+                cwd=repo_root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0]
+            assert got == want[:1000], f"{file}: 线上版本列表与真实 git 历史不符（历史查看不全）"
 
     a = load_json(auth_config)
     assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"
@@ -93,10 +117,11 @@ def main():
     p.add_argument("--gh-api-js", required=True)
     p.add_argument("--mentions-json", required=True)
     p.add_argument("--history-json", required=True)
+    p.add_argument("--repo-root", default="")
     a = p.parse_args()
     try:
         return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js,
-                      a.gh_api_js, a.mentions_json, a.history_json)
+                      a.gh_api_js, a.mentions_json, a.history_json, a.repo_root)
     except (AssertionError, OSError, ValueError, KeyError) as e:
         # 由 workflow 在重试耗尽后统一发 ::error::，避免传播延迟期间的多次误报
         print(f"CI 验证部署未通过：{e}")

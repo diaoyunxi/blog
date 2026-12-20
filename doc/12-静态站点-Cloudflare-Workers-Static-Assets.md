@@ -72,7 +72,7 @@ npm run build     # = node build.mjs
 → `extractMeta()` 把每篇 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内 md 覆写为纯正文（优化③，见 18-数据结构与性能.md）
 → `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 19-猜你想看.md）
 → `buildMentions()` 扫 `interactions.json` 的 `comment.mentions`（历史评论回退解析 `text`），写入 `dist/mentions.json`（评论区 @，见 16-互动与投稿.md）
-→ `buildHistory()` 由 `git log --follow` + `git show` 生成 `dist/history.json` 与 `dist/history/*.json`（需 checkout `fetch-depth: 0`，见 21-文章版本历史.md）
+→ `buildHistory()` 由 `git log --follow --full-history` + `git show` 生成 `dist/history.json` 与 `dist/history/*.json`（需 checkout `fetch-depth: 0`，见 21-文章版本历史.md）
 → `deployInfo()` 用 CI 显式传入的 `DEPLOY_SHA`（= `github.sha`）写 `dist/deploy.json`，并把页脚最底部占位的「部署提交 dev」注入为本次提交的短哈希与部署时间（完整 sha 放 `title`）
 → `versionAssets()` 给 `index.html` / `404.html` 中本站 CSS/JS 引用加 `?v=<短哈希>`：
   `/assets/*` 是 `immutable`，URL 不带版本会让老用户一直用旧缓存的 `app.js`，

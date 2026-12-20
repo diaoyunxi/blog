@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "note": "构建时由 git log --follow 生成的文章版本历史索引",
+  "note": "构建时由 git log --follow --full-history 生成的文章版本历史索引",
   "files": {
     "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比/cn.md": "/history/fcb670b30cb0.json",
     "人工智能/智能体应用/OpenClaw开源助手/cn.md": "/history/376ec392bdba.json",
@@ -22,5 +22,8 @@
     "系统工具/包管理器/进阶包工具原理/cn.md": "/history/b2a6fe03058c.json",
     "系统工具/游戏谱面/自制谱规范/cn.md": "/history/222e272aa6a4.json",
     "系统工具/音频处理/audio.cpp跑SVC模型/cn.md": "/history/8a0bfcdd509c.json"
-  }
+  },
+  "warnings": [],
+  "versions_total": 23,
+  "files_count": 20
 }

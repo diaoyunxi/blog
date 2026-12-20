@@ -284,12 +284,15 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 ## 文章版本历史（标题右侧下拉）
 
 标题最右侧的「历史版本」下拉列出**当前语言文件**所有有变更的提交，点击可看那一版
-渲染后的文章；把两个提交分别设为 A / B 后，对比栏的「查看改动」弹出**并排双栏** md 原文对比
-（行级 LCS 对齐、增删行高亮）。
+渲染后的文章；把两个提交分别设为 A / B 后，对比栏的「查看改动」显示**并排双栏** md 原文对比
+（行级 LCS 对齐、增删行高亮）。**不另开弹窗**，单版本与对比都直接显示在原文章界面里，
+顶部版本条可「返回当前版本」；双栏窄屏上下堆叠、列内横向滚动，内容不会被裁掉。
 
 数据由**构建时静态索引**提供，运行时零 GitHub API：`deploy-worker.yml` 的 checkout 设
-`fetch-depth: 0`，`build.mjs` 用 `git log --follow` 与 `git show` 生成 `dist/history.json`
-索引与 `dist/history/<hash>.json` 版本快照（每文件最多 100 个版本）。
+`fetch-depth: 0`，`build.mjs` 用 `git log --follow --full-history` 与 `git show` 生成
+`dist/history.json` 索引与 `dist/history/<hash>.json` 版本快照（每文件最多 1000 个版本）。
+索引带 `warnings` / `files_count` / `versions_total`，git 读取失败会告警而非静默变空，
+CI 验证部署还会逐文件比对线上版本列表与真实 git 历史，避免「历史查看不全」。
 详见 [doc/21-文章版本历史.md](doc/21-文章版本历史.md)。
 
 ## 进度条与部署闭环（需求⑦）

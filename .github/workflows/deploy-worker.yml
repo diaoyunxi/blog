@@ -142,7 +142,8 @@ jobs:
               --app-js /tmp/app.js \
               --gh-api-js /tmp/gh-api.js \
               --mentions-json /tmp/mentions.json \
-              --history-json /tmp/history.json; then
+              --history-json /tmp/history.json \
+              --repo-root .; then
               VERIFIED=1
               echo "::endgroup::"
               break
