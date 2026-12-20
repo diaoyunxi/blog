@@ -5,7 +5,7 @@
     <link>https://blog.diaoyunxi3878.workers.dev</link>
     <description>由 Issue 驱动的 AI 双语博客</description>
     <language>zh-CN</language>
-    <lastBuildDate>Sun, 20 Dec 2026 16:02:59 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 20 Dec 2026 16:06:31 GMT</lastBuildDate>
     <item>
       <title>本地跑文本 AI MoE 稀疏模型时，CPU 推理占用 Swap 与按需加载权重两种方案对比</title>
       <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/%E6%9C%AC%E5%9C%B0%E5%B0%8F%E6%A8%A1%E5%9E%8B%E5%90%84%E4%BB%BB%E5%8A%A1%E8%83%BD%E5%8A%9B%E8%AF%84%E4%BC%B0/MoE%E6%96%87%E6%9C%AC%E6%A8%A1%E5%9E%8BCPU%E6%8E%A8%E7%90%86%E5%8D%A0%E7%94%A8Swap%E4%B8%8E%E6%8C%89%E9%9C%80%E5%8A%A0%E8%BD%BD%E6%9D%83%E9%87%8D%E5%AF%B9%E6%AF%94/</link>
@@ -70,6 +70,13 @@
       <description>从同源策略的约束出发，讲清 CORS 的 HTTP 头机制、简单请求与预检流程、配置优缺点，以及常见绕过与攻击手段。</description>
     </item>
     <item>
+      <title>AI 文生图的扩散模型原理</title>
+      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/%E6%96%87%E7%94%9F%E5%9B%BE%E6%89%A9%E6%95%A3%E5%8E%9F%E7%90%86/%E6%80%BB%E8%A7%88/</link>
+      <guid isPermaLink="false">人工智能/生成式模型/文生图扩散原理/总览</guid>
+      <pubDate>Sun, 18 Oct 2026 00:00:00 GMT</pubDate>
+      <description>系统讲解扩散模型前向加噪与反向去噪、Latent Diffusion、条件注入与主流模型路线</description>
+    </item>
+    <item>
       <title>OpenClaw与DeepSeek Harness对比</title>
       <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/OpenClaw%E4%B8%8EDeepSeek%20Harness%E5%AF%B9%E6%AF%94/</link>
       <guid isPermaLink="false">人工智能/智能体应用/OpenClaw与DeepSeek Harness对比</guid>
@@ -94,13 +101,6 @@
       <title>开源智能体</title>
       <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E6%99%BA%E8%83%BD%E4%BD%93%E5%BA%94%E7%94%A8/%E5%BC%80%E6%BA%90%E6%99%BA%E8%83%BD%E4%BD%93/</link>
       <guid isPermaLink="false">人工智能/智能体应用/开源智能体</guid>
-      <pubDate></pubDate>
-      <description></description>
-    </item>
-    <item>
-      <title>总览</title>
-      <link>https://blog.diaoyunxi3878.workers.dev/post/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/%E7%94%9F%E6%88%90%E5%BC%8F%E6%A8%A1%E5%9E%8B/%E6%96%87%E7%94%9F%E5%9B%BE%E6%89%A9%E6%95%A3%E5%8E%9F%E7%90%86/%E6%80%BB%E8%A7%88/</link>
-      <guid isPermaLink="false">人工智能/生成式模型/文生图扩散原理/总览</guid>
       <pubDate></pubDate>
       <description></description>
     </item>

@@ -1,10 +1,10 @@
 {
-  "sha": "4f0cb76ca9c69c827c5014edccdbf2a2a4d14e8d",
-  "short": "4f0cb76",
-  "deployed_at": "2026-12-20T16:02:58.705Z",
+  "sha": "95a7882bafef332951c9e5e1b86126d173c47a84",
+  "short": "95a7882",
+  "deployed_at": "2026-12-20T16:06:30.690Z",
   "repository": "diaoyunxi/blog",
-  "run_id": "",
-  "run_number": "",
-  "workflow": "",
+  "run_id": "1",
+  "run_number": "1",
+  "workflow": "Deploy to Cloudflare Workers",
   "note": "由 deploy-worker.yml 构建写入；CI 站点自检据此确认线上产物与本次提交一致"
 }

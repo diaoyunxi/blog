@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-20T16:02:59.430Z",
+  "generated": "2026-12-20T16:06:31.365Z",
   "count": 20,
   "tree": [
     {
@@ -316,8 +316,8 @@
                 "en": null,
                 "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json",
                 "similar": [
-                  "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-                  "人工智能/生成式模型/本地小模型各任务能力评估/总览"
+                  "人工智能/生成式模型/文生图扩散原理/总览",
+                  "人工智能/生成式模型/文生图扩散原理/文本扩散生成"
                 ]
               },
               "children": [],
@@ -417,8 +417,8 @@
                     "en": null,
                     "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json",
                     "similar": [
-                      "人工智能/生成式模型/Transformer生图与文本生成对比",
-                      "人工智能/生成式模型/文生图扩散原理/总览"
+                      "人工智能/生成式模型/文生图扩散原理/总览",
+                      "人工智能/生成式模型/Transformer生图与文本生成对比"
                     ]
                   },
                   "children": [],
@@ -430,18 +430,24 @@
                   "post": {
                     "slug": "人工智能/生成式模型/文生图扩散原理/总览",
                     "category": "人工智能 / 生成式模型 / 文生图扩散原理",
-                    "title": "总览",
-                    "date": "",
-                    "tags": [],
-                    "summary": "",
+                    "title": "AI 文生图的扩散模型原理",
+                    "date": "2026-10-18",
+                    "tags": [
+                      "扩散模型",
+                      "文生图",
+                      "Stable Diffusion",
+                      "DiT",
+                      "Flux"
+                    ],
+                    "summary": "系统讲解扩散模型前向加噪与反向去噪、Latent Diffusion、条件注入与主流模型路线",
                     "lang": "zh-CN",
                     "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
                     "cn": "/blog/人工智能/生成式模型/文生图扩散原理/总览/cn.md",
                     "en": "/blog/人工智能/生成式模型/文生图扩散原理/总览/en.md",
                     "meta": "/blog/人工智能/生成式模型/文生图扩散原理/总览/meta.json",
                     "similar": [
-                      "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-                      "人工智能/生成式模型/本地小模型各任务能力评估/总览"
+                      "人工智能/生成式模型/Transformer生图与文本生成对比",
+                      "人工智能/生成式模型/文生图扩散原理/文本扩散生成"
                     ]
                   },
                   "children": [],
@@ -754,8 +760,8 @@
       "en": null,
       "meta": "/blog/人工智能/生成式模型/Transformer生图与文本生成对比/meta.json",
       "similar": [
-        "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-        "人工智能/生成式模型/本地小模型各任务能力评估/总览"
+        "人工智能/生成式模型/文生图扩散原理/总览",
+        "人工智能/生成式模型/文生图扩散原理/文本扩散生成"
       ]
     },
     {
@@ -778,8 +784,8 @@
       "en": null,
       "meta": "/blog/人工智能/生成式模型/文生图扩散原理/文本扩散生成/meta.json",
       "similar": [
-        "人工智能/生成式模型/Transformer生图与文本生成对比",
-        "人工智能/生成式模型/文生图扩散原理/总览"
+        "人工智能/生成式模型/文生图扩散原理/总览",
+        "人工智能/生成式模型/Transformer生图与文本生成对比"
       ]
     },
     {
@@ -876,6 +882,29 @@
       ]
     },
     {
+      "slug": "人工智能/生成式模型/文生图扩散原理/总览",
+      "category": "人工智能 / 生成式模型 / 文生图扩散原理",
+      "title": "AI 文生图的扩散模型原理",
+      "date": "2026-10-18",
+      "tags": [
+        "扩散模型",
+        "文生图",
+        "Stable Diffusion",
+        "DiT",
+        "Flux"
+      ],
+      "summary": "系统讲解扩散模型前向加噪与反向去噪、Latent Diffusion、条件注入与主流模型路线",
+      "lang": "zh-CN",
+      "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
+      "cn": "/blog/人工智能/生成式模型/文生图扩散原理/总览/cn.md",
+      "en": "/blog/人工智能/生成式模型/文生图扩散原理/总览/en.md",
+      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/总览/meta.json",
+      "similar": [
+        "人工智能/生成式模型/Transformer生图与文本生成对比",
+        "人工智能/生成式模型/文生图扩散原理/文本扩散生成"
+      ]
+    },
+    {
       "slug": "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比",
       "category": "人工智能 / 智能体应用",
       "title": "OpenClaw与DeepSeek Harness对比",
@@ -941,23 +970,6 @@
       "similar": [
         "人工智能/智能体应用/OpenClaw开源助手",
         "人工智能/智能体应用/OpenClaw与DeepSeek Harness对比"
-      ]
-    },
-    {
-      "slug": "人工智能/生成式模型/文生图扩散原理/总览",
-      "category": "人工智能 / 生成式模型 / 文生图扩散原理",
-      "title": "总览",
-      "date": "",
-      "tags": [],
-      "summary": "",
-      "lang": "zh-CN",
-      "source_issue": "https://github.com/diaoyunxi/blog/issues/1",
-      "cn": "/blog/人工智能/生成式模型/文生图扩散原理/总览/cn.md",
-      "en": "/blog/人工智能/生成式模型/文生图扩散原理/总览/en.md",
-      "meta": "/blog/人工智能/生成式模型/文生图扩散原理/总览/meta.json",
-      "similar": [
-        "人工智能/生成式模型/文生图扩散原理/文本扩散生成",
-        "人工智能/生成式模型/本地小模型各任务能力评估/总览"
       ]
     },
     {
