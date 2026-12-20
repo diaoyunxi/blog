@@ -143,11 +143,17 @@
     return "blog/" + slug + "/" + INTERACTION_FILE;
   }
 
-  // fork 仓库 + fork 前校验与上游一致（落后则 merge-upstream 同步）
+  // fork 仓库 + fork 前校验与上游一致（落后则 merge-upstream 同步）。
+  // 特例：登录者就是上游仓库拥有者时，「login/blog」本身就是上游，不能当 fork 校验
+  // （否则 r.data.fork=false 会误报 409「同名仓库不是 fork」，点赞/评论全部无法继续）。
+  // 本人有 main 写权限，直接写上游、不开同步 PR；push 触发的部署 CI 与进度条判据不变。
   async function ensureFork() {
     var me = await api("/user");
     if (!me.ok || !me.data || !me.data.login) throw fail(401, "登录态失效，请重新登入");
     var login = me.data.login;
+    if (login.toLowerCase() === UPSTREAM_OWNER.toLowerCase()) {
+      return { login: login, forkName: UPSTREAM, isUpstreamOwner: true };
+    }
     var forkName = login + "/" + UPSTREAM_REPO;
     var r = await api("/repos/" + forkName);
     if (r.status === 404) {
@@ -326,12 +332,20 @@
     if (w.duplicated) return { ok: true, duplicated: true, message: "你已经为这篇文章点过赞了" };
     try { await writeUserRecord(f.forkName, f.login, slug, kind, text); }
     catch (e) { /* 归档失败不阻断主链路 */ }
-    var pr = await ensureInteractionPR(f.login, path);
+    // 上游作者本人：改动已直接落 main，无需（也无法）开「自己 → 自己」的同步 PR。
+    // 其余访客仍走 fork + 同步 PR 原链路。
+    var pr = f.isUpstreamOwner
+      ? { url: "", number: 0, created: false, note: "上游作者本人，直接写入 main，无需同步 PR" }
+      : await ensureInteractionPR(f.login, path);
     return {
       ok: true, kind: kind, slug: slug, path: path, fork: f.forkName,
+      direct: !!f.isUpstreamOwner,
       at: entry.at, name: entry.name, mentions: entry.mentions || [],
       commit: w.commit, pr: pr.url, pr_number: pr.number, pr_created: pr.created,
-      note: pr.note || "", message: "已提交到你的 fork，同步 PR 合并并部署后显示",
+      note: pr.note || "",
+      message: f.isUpstreamOwner
+        ? "已直接提交到主仓库，部署后显示"
+        : "已提交到你的 fork，同步 PR 合并并部署后显示",
     };
   }
 

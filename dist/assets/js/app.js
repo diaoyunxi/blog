@@ -50,6 +50,7 @@
         commentSubmit: "发表评论",
         commentEmpty: "还没有评论，来抢个沙发。",
         interactionPending: "已提交，待同步 PR 合并并部署后显示",
+        interactionDirect: "已直接提交到主仓库，部署后显示",
         loginFirst: "请先使用 GitHub 登入",
         newPost: "请求新文章",
         newPostSubtitle: "填写标题与正文，提交后会创建 GitHub Issue，由 AI Agent 自动生成文章。",
@@ -144,6 +145,7 @@
         commentSubmit: "Post comment",
         commentEmpty: "No comments yet. Be the first!",
         interactionPending: "Submitted; visible after the sync PR is merged and deployed",
+        interactionDirect: "Committed directly to the main repo; visible after deploy",
         loginFirst: "Please sign in with GitHub first",
         newPost: "Request an article",
         newPostSubtitle: "Fill in a title and body; a GitHub Issue is created and the AI agent writes the article.",
@@ -1035,7 +1037,8 @@
       // 浏览器直连 GitHub API（Worker 完全不参与，避开边缘节点出站 525）
       window.BlogGh.interact(kind, Object.assign({ email: email }, body))
         .then(function (d) {
-          showInteractionMsg(d.duplicated ? (d.message || t("loved")) : t("interactionPending"), false);
+          showInteractionMsg(d.duplicated ? (d.message || t("loved"))
+            : (d.direct ? t("interactionDirect") : t("interactionPending")), false);
           if (after) after(d);
           if (!d.duplicated) startDeployProgress({ type: "interaction", slug: slug, kind: kind, at: d.at });
         })

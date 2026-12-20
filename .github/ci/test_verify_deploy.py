@@ -190,6 +190,30 @@ def main():
         assert r.returncode == 1 and '评论区 @ 逻辑' in r.stdout
         print('PASS 线上 app.js 缺评论区 @ 逻辑 → 验证失败')
 
+        # 线上 gh-api.js 缺「上游作者本人直写」修复必须被挡下
+        old_owner_gh = work / 'old-owner-gh-api.js'
+        old_owner_gh.write_text('https://api.github.com; BlogGh; interact; newPost; ciStatus; '
+                                'ensureFork; writeInteractions; botFeedback; parseMentions', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(gh_api_js)] = str(old_owner_gh)
+        r = run(cmd)
+        assert r.returncode == 1 and '本人直写修复' in r.stdout
+        print('PASS 线上 gh-api.js 缺上游作者本人直写修复 → 验证失败')
+
+        # 线上 app.js 缺本人直写文案必须被挡下
+        old_owner_js = work / 'old-owner-app.js'
+        old_owner_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+                                'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
+                                'ensureStrictTilde; strictTilde; '
+                                'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
+                                'BlogGh.liveInteraction; BlogGh.progressDecision; ci: "unknown"; '
+                                'BlogGh.botFeedback; mentionTitle; linkMentions', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(old_owner_js)
+        r = run(cmd)
+        assert r.returncode == 1 and '本人直写文案' in r.stdout
+        print('PASS 线上 app.js 缺上游作者本人直写文案 → 验证失败')
+
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
         auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')
         d2 = work / 'dist/deploy2.json'

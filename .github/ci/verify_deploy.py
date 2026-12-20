@@ -61,6 +61,11 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js, mention
     m = load_json(mentions_json)
     assert m.get("v") == 1 and isinstance(m.get("users"), dict), \
         "线上 mentions.json 不是构建时生成的被 @ 全局索引"
+    # 上游作者本人登录时不能走 fork 判定（会被误报 409），必须直写 main
+    assert "isUpstreamOwner" in g, \
+        "线上 gh-api.js 缺上游作者本人直写修复"
+    assert "interactionDirect" in js, \
+        "线上 app.js 缺上游作者本人直写文案"
 
     a = load_json(auth_config)
     assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"

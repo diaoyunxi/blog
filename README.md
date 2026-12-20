@@ -243,8 +243,11 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 
 - 点赞 / 评论：校验文章存在 → fork 你的副本（写入前比对并同步上游）→ 追加
-  `blog/<slug>/interactions.json` 的 `love` / `comment` 字段（`name`、`email_name`、`email`、`at`，评论多一个 `text`）
+  `blog/<slug>/interactions.json` 的 `love` / `comment` 字段（`name`、`email_name`、`email`、`at`，评论多一个 `text` 与 `mentions`）
   → 开同步 PR → 自动合并 → CI 重新构建部署后显示
+- **上游作者本人例外**：登录者就是仓库拥有者时，`<login>/blog` 本身就是上游，不能再当 fork 校验
+  （旧逻辑会误报 409「同名仓库不是 fork」）。此时跳过 fork / 一致性比对 / 同步 PR，直接写 `main`；
+  push 触发的部署 CI 与进度条判据不变。回归见 `test_fork_owner.mjs`
 - 请求新文章：浏览器直连创建 GitHub Issue，随即触发 Agent 自动生成文章
 
 `auto-merge-md-pr.yml` 的白名单已扩展到互动 json，且不对其做创建者归属校验。
