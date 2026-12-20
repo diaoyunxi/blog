@@ -34,14 +34,10 @@
  ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
  ├── GET /blog/<slug>/meta.json → 该文章的元数据（优化③，构建生成）
  ├── GET /interactions/users/<login>.json → 该用户的互动归档（优化①）
- ├── GET /auth /oauth /logout → Worker：GitHub OAuth 登录态
- ├── GET /api/auth-config     → Worker：登录方式可用性（OAuth 是否配置）
- ├── POST /api/session        → Worker：浏览器直连校验 PAT 后写临时 cookie（零出站）
- ├── POST /api/login          → /api/session 兼容别名（CI 自检用）
- ├── GET /api/me              → Worker：当前登录态（纯读 cookie，不含 key）
- ├── GET /api/token           → Worker：把 cookie 里的 key 回传同源前端（零出站）
- ├── GET /api/progress        → Worker：Cloudflare 部署状态（ci 参数由前端传入，需求⑦）
- ├── POST /api/love /comment /new-post → 410：已下放浏览器
+ ├── GET /oauth               → Worker 唯一动态端点：换 token 后 fragment 回传
+ ├── GET /api/*               → 404 兜底：全站已无服务端 API
+ ├── GET /auth-config.json    → 构建期生成：OAuth 是否配置 + 公开 Client ID
+ ├── 浏览器 cookie            → session.js：登录态读写 / state / 授权 URL / 退出
  ├── 浏览器直连 api.github.com → gh-api.js：登录校验 / 互动 / 投稿 / Actions 轮询
  ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章，见 20-单语文章机器翻译.md）
@@ -119,11 +115,11 @@ Workers 的计费单位是「**Worker 脚本被调用的次数**」，不是 HTT
 **不要**把 `run_worker_first` 改回 `true`：那会让每个 CSS、每张图片都变成一次计费调用，
 一次页面打开十几个；免费版超额后这些请求还会直接返回 429 而不是退回静态资产，等于站点挂掉。
 
-**已上线的动态路径**：`/auth`、`/oauth`、`/logout`、`/api/*` 已登记在
-`wrangler.toml` 的 `[assets].run_worker_first`，由 `worker.js` 顶部「扩展点」分派
-（`/api/me` 登录态，`/api/auth-config` 登录方式可用性，`/api/session` 与
-`/api/login` 会话写入，`/api/token` 回传 key，`/api/progress` Cloudflare 部署状态查询，
-旧互动端点返回 410）。**Worker 不再访问 `api.github.com`**，GitHub API 全部由浏览器
+**已上线的动态路径**：只剩 `/oauth`，与 `/api/*` 的 404 兜底一起登记在
+`wrangler.toml` 的 `[assets].run_worker_first`。登录态 cookie 由浏览器
+`assets/js/session.js` 直接读写，OAuth 可用性由构建期 `/auth-config.json` 提供，
+进度条 detail 读 `/deploy.json`。**Worker 不再访问 `api.github.com`、
+也不再访问 `api.cloudflare.com`**，GitHub API 全部由浏览器
 `assets/js/gh-api.js` 直连。`/new`、`/me`、`/post/*` 未命中资产时由资产层的
 `single-page-application` 直接回 `index.html`，无需进 Worker（Worker 内另有 ASSETS binding 兜底）。
 GitHub 登录态链路见 [15-GitHub-登录态.md](15-GitHub-登录态.md)，

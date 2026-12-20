@@ -57,7 +57,7 @@
           <div class="auth-user" id="auth-user" hidden>
             <span class="auth-user__email" id="auth-email"></span>
             <a class="auth-user__me" href="/me" title="我的互动">我的</a>
-            <a class="auth-user__logout" href="/logout" data-no-spa>退出</a>
+            <a class="auth-user__logout" href="#" id="logout-link">退出</a>
           </div>
         </div>
         <div class="lang-switch" role="group" aria-label="语言切换">
@@ -131,7 +131,7 @@
         <label for="pat-input" id="pat-label">GitHub Personal Access Token</label>
         <input type="password" id="pat-input" autocomplete="off" autocapitalize="off" spellcheck="false"
           placeholder="ghp_… 或 github_pat_…" />
-        <p class="login-pat__hint" id="pat-scope-hint">需要 user:email 与 public_repo 权限；令牌只用于本站 Worker 代你调用 GitHub API，并写入浏览器临时 cookie。</p>
+        <p class="login-pat__hint" id="pat-scope-hint">需要 user:email 与 public_repo 权限；令牌仅在浏览器端直连 GitHub API，并存入浏览器临时 cookie。</p>
         <button type="submit" class="btn-primary" id="pat-submit">登入</button>
         <p class="login-msg" id="login-msg" hidden></p>
       </form>
@@ -171,6 +171,7 @@
   </noscript>
 
   <script src="/assets/js/translate.js"></script>
+  <script src="/assets/js/session.js"></script>
   <script src="/assets/js/gh-api.js"></script>
   <script src="/assets/js/app.js"></script>
 </body>

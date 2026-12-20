@@ -10,11 +10,11 @@ directory = "dist"
 # 必须显式声明，否则 env.ASSETS 不存在，Worker 内取静态资产会抛异常（1101/502）
 binding = "ASSETS"
 # 未命中资产时由资产层直接回 index.html（SPA 回退），不再把请求丢给 Worker；
-# /api/* 等仍由 run_worker_first 先跑 Worker。
+# 只有 /oauth 与 /api/* 的 404 兜底会先跑 Worker。
 not_found_handling = "single-page-application"
-# 只有这些路径先跑 Worker（会话 cookie / 部署状态查询），其余请求资产层直出。
-# Worker 不再访问 api.github.com：GitHub API 全部由浏览器 assets/js/gh-api.js 直连。
-run_worker_first = ["/auth", "/oauth", "/logout", "/api/*"]
+# 只剩 /oauth 一个动态端点；/api/* 仅保留明确的 404 兜底（识别旧缓存前端）。
+# 登录态 cookie 由浏览器直接读写，GitHub API 全部由 assets/js/gh-api.js 直连。
+run_worker_first = ["/oauth", "/api/*"]
 
 # ── Worker Secrets（不写入仓库，用 `wrangler secret put` 或 Cloudflare 控制台配置）──
 #   GITHUB_CLIENT_ID       GitHub OAuth App 的 Client ID
@@ -22,11 +22,7 @@ run_worker_first = ["/auth", "/oauth", "/logout", "/api/*"]
 # 可选 [vars]：
 #   GITHUB_OAUTH_SCOPE     默认 "user:email public_repo"（点赞/评论/新文章需要 fork 与写权限）
 #
-# 需求⑦ 进度条轮询：Cloudflare 部署状态由 Worker 代查（凭据不下发浏览器），二选一：
-#   CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID   （Worker Secret / Variable，推荐 API Token）
-#   或 CLOUDFLARE_GLOBAL_API_KEY + CLOUDFLARE_EMAIL + CLOUDFLARE_ACCOUNT_ID
-#   CLOUDFLARE_WORKER_NAME 可选，默认 "blog"（与 wrangler.toml 的 name 一致）
-# 未配置时进度条按「CI 成功」近似判定部署完成；CI 侧始终用登录态 key 查 Actions。
+# 进度条按线上静态产物（/deploy.json + 互动记录）判定，Worker 不再代查 Cloudflare deployments。
 # 优化②（sha 对比）按要求不实现。
 
 # 本地预览：npx wrangler dev

@@ -9,7 +9,6 @@ GitHub Issue 一创建，CI 里的 AI Agent 就按你的要求在 `blog/<中文�
 ├── ci/
 │   ├── main.py            # Agent 主程序（OpenAI 兼容 Chat Completions + function calling）
 │   ├── ci_stage.py        # CI 阶段日志上报（结构化行写入 Actions 输出日志）
-│   ├── sync_worker_secrets.py  # 部署后同步进度条轮询凭据到 Worker
 │   └── requirements.txt
 └── workflows/
     ├── issue-blog-agent.yml   # issues.opened → 生成 → .md 校验（失败重跑）→ 直推主分支 → 回帖
@@ -71,13 +70,12 @@ _headers / _redirects      # 静态资产响应头与重定向（Workers 原生�
 | `GITHUB_CLIENT_ID` | Worker Secret | 登录用 | GitHub OAuth App 的 Client ID（`npx wrangler secret put`） |
 | `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用 | GitHub OAuth App 的 Client Secret（同上） |
 | `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
-| `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Worker Secret / Variable | 进度条用 | Worker 侧代查部署状态；或用 `CLOUDFLARE_GLOBAL_API_KEY` + `CLOUDFLARE_EMAIL` |
-| `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 进度条查部署用，默认 `blog` |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Worker Secret | OAuth 用 | 仅 `/oauth` 换 token；构建期另需同名 Actions Secrets 生成 `auth-config.json` |
 
-> 上表前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 与进度条用的
-> `CLOUDFLARE_*` 是 **Cloudflare Worker Secrets / Variables**，配在 Worker 上，不是 Actions 里。
-> 同名的 `CLOUDFLARE_API_TOKEN` 两边都要配：Actions 侧用于 `wrangler deploy`，Worker 侧用于部署状态轮询。
-> 详见 [17-进度条与部署闭环.md](doc/17-进度条与部署闭环.md)。
+> 上表前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 是 **Cloudflare Worker
+> Secrets**，配在 Worker 上（`/oauth` 换 token 用）。同名 Actions Secrets 只用于构建期判断
+> OAuth 是否配置并写出 `auth-config.json`（**只写公开的 Client ID，绝不写 Secret 到 dist**）。
+> Worker 侧已无 Cloudflare API 凭据，详见 [17-进度条与部署闭环.md](doc/17-进度条与部署闭环.md)。
 
 ## 触发与流程
 
@@ -220,17 +218,18 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 
 右上角「使用 GitHub 登入」点击后弹出**登录方式选择**，两种任选其一：
 
-1. **GitHub OAuth**：`/auth` 携 Worker Secret 中的 `GITHUB_CLIENT_ID` 跳授权页 → `/oauth`
-   回调换 token 并读取主邮箱与 login。弹窗打开时先调 `/api/auth-config` 检查配置，
-   **未配置 OAuth App 时该选项灰色不可点击**。
-2. **Personal Access Token（PAT）**：直接填入 GitHub PAT → `POST /api/login`，Worker 用
-   `/user` 与 `/user/emails` 校验并取 login/邮箱，**不需要创建 OAuth App**。
+1. **GitHub OAuth**：前端读构建期生成的 `/auth-config.json`，由 `session.js` 生成 state 并拼
+   授权 URL 直接跳 GitHub → `/oauth` 回调（**Worker 唯一的动态端点**）用 `client_secret`
+   换 token，以 `#gh_login_token=` fragment 回传浏览器，再由浏览器直连校验后写 cookie。
+   弹窗打开时先读静态配置，**未配置 OAuth App 时该选项灰色不可点击**。
+2. **Personal Access Token（PAT）**：直接填入 GitHub PAT，浏览器直连 `/user` 与
+   `/user/emails` 校验并取 login/邮箱，**不需要创建 OAuth App**。
    classic PAT 建议勾 `user:email` + `public_repo`；缺 `public_repo` 时提示写操作可能失败。
 
-两条链路最终都写同样的三个临时 cookie（`blog_key` HttpOnly 存登录态 key、
-`blog_email` 前端可读、`blog_login` 存 GitHub 用户名），**不用 JWT、不存 KV**。
-前端用 `/api/me` 显示登录态，`/logout` 清除全部。一次性 `blog_oauth_state` cookie 做 OAuth 的 CSRF 校验。
-`blog_login` 让刷新页面时 `/api/me` 不再打 GitHub API，避免外部抖动引发 Worker 异常。
+两条链路都由 `assets/js/session.js` 写同样的三个临时 cookie（`blog_key` 存登录态 key、
+`blog_email`、`blog_login`，均为 Secure / SameSite=Lax / 8 小时），**不用 JWT、不存 KV**。
+前端直接读 `document.cookie` 显示登录态，点「退出」前端清 cookie；一次性
+`blog_oauth_state` 普通 cookie 做 OAuth 的 CSRF 校验。Worker 已无会话端点。
 
 页脚挂仓库中的 [doc/14-隐私政策.md](doc/14-隐私政策.md)；首次访问弹窗确认后才写入
 `localStorage`，明确告知会公开 email 地址、公开点赞/评论等站内活动记录。
@@ -240,7 +239,7 @@ Actions → **Issue → Blog (CN) Agent** → Run workflow → 填 `issue_number
 
 登录后可在文章页**点赞**、**评论**，右上角「＋ 新文章」进入 `/new` 页提交选题。
 三者由浏览器 `assets/js/gh-api.js` 直连 GitHub API（Worker 完全不访问 `api.github.com`），
-token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
+token 由 `session.js` 从浏览器 cookie 读出后只放内存：
 
 - 点赞 / 评论：校验文章存在 → fork 你的副本（写入前比对并同步上游）→ 追加
   `blog/<slug>/interactions.json` 的 `love` / `comment` 字段（`name`、`email_name`、`email`、`at`，评论多一个 `text` 与 `mentions`）
@@ -319,7 +318,7 @@ CI 验证部署还会逐文件比对线上版本列表与真实 git 历史，避
 
 - 发起时读线上 `/deploy.json` 的 `sha` 作为基线，存 `sessionStorage`。
 - 部署阶段只看线上 `/deploy.json` 的 sha 相对基线是否变化；
-  Worker 的 `/api/progress` 只查 Cloudflare deployments 作**展示 detail**，不再作为完成判据。
+  部署 detail 直接取 `/deploy.json` 的 `deployed_at`，Worker 已无服务端进度条接口。
 - **`BlogGh.ciStatus()`（查 Actions runs）只是可选的展示增强**：该端点可能因 PAT 权限、
   `per_page=20` 被其它 workflow 占满、或时间窗内无匹配 run 而查不到，
   失败/无匹配一律降级为 `unknown`，绝不阻塞完成判定；部署上线本身就意味着 CI 已成功。
@@ -327,12 +326,11 @@ CI 验证部署还会逐文件比对线上版本列表与真实 git 历史，避
   `/blog/<slug>/interactions.json` 里；请求新文章则要求至少有一次新构建上线。
   只有 `BlogGh.progressDecision()` 判定 done 才刷新，否则继续轮询并显示「等待本次内容生效」。
 
-前端每 5 秒走一次「线上产物核对 +（可选）浏览器判 CI + Worker 查 CF detail」组合，
+前端每 5 秒走一次「线上产物核对 +（可选）浏览器判 CI」组合（**零 Worker 请求**），
 完成后自动刷新，刷新前把滚动位置写进 `#pos=<y>`，加载后 `restoreScrollFromHash()` 回到原位置并抹掉 hash。
 15 分钟超时或失败会停下并提供「立即刷新」。
 
-**优化②（sha 对比替代 Cloudflare 轮询）按要求不实现**；Worker 侧 Cloudflare 凭据只影响
-detail 展示，不影响是否刷新。回归用例见 `test_progress.mjs`（含「Actions API 403 / 无匹配 run 但部署已完成」的报障场景），
+**优化②（sha 对比替代 Cloudflare 轮询）按要求不实现**；进度条全程只读静态产物，不影响是否刷新。回归用例见 `test_progress.mjs`（含「Actions API 403 / 无匹配 run 但部署已完成」的报障场景），
 完整口径见 [doc/17-进度条与部署闭环.md](doc/17-进度条与部署闭环.md)。
 
 ## 数据结构与性能（优化①③）
@@ -378,12 +376,12 @@ CSP 的 `connect-src` 已放行 `https://edge.microsoft.com`。详见 [doc/20-�
 部署成功后 `deploy-worker.yml` 的「CI 验证部署」步骤借 CI runner 的浏览器 UA 拉取线上文件，
 由 `.github/ci/verify_deploy.py` 校验：`/deploy.json` 的 `sha` 必须等于本次 `github.sha`、
 页脚必须含对应短哈希、index.html 引用的 CSS/JS 带 `?v=<短哈希>` 且线上 `app.js` 确实含 PAT 登录逻辑、
-`/api/auth-config` 的 `pat_enabled` 为真、`/api/login` 空 token 返回 400。
+`/auth-config.json` 的 `pat_enabled` 为真、`/oauth` 缺参数返回 400、旧 `/api/*` 返回 404。
 **静态资源版本化**：`/assets/*` 响应头是 `immutable`，若 `app.js` 的 URL 每次部署都不变，
-老用户浏览器会一直用缓存里的旧前端（例如还停留在只有 OAuth 登录、点登入直接跳 `/auth` 吃 503 的版本），
+老用户浏览器会一直用缓存里的旧前端（例如还停留在只有 OAuth 登录、点登入直接跳 Worker 授权端点的版本），
 表现为「没配 OAuth 就没法用 PAT」。构建给 `index.html` / `404.html` 里的本站 CSS/JS 引用加 `?v=<短哈希>`，
 并把 `/assets/js/*`、`/assets/css/*` 改为 `max-age=0, must-revalidate`（`_headers` 与 `worker.js` 的
-`cacheFor` 两处一致），双保险让新前端一定生效；未配 OAuth 时 `/auth` 也改为返回引导页指向 PAT 登录。
+`cacheFor` 两处一致），双保险让新前端一定生效；未配 OAuth 时弹窗里该选项直接灰色禁用。
 首页与 deploy.json 在 `_headers` 里设 `no-cache` / `no-store`，请求另带 `?t=<run_id>` 绕开边缘缓存；
 `wrangler deploy` 返回成功到静态资产全球分发生效有短暂最终一致延迟，故整套校验最多重试 12 次 × 5 秒。
 只有全部通过才发 `::notice::…已上线`；重试耗尽仍不符才 `::error::` 让 CI 失败，
@@ -399,15 +397,15 @@ Cloudflare 的 **Error 1101 / Worker threw exception** 是 Worker 代码抛出�
   异常由 `fetch` 主入口的 try/catch 收口，绝不冒泡（见下节）；
 - `[assets]` 必须显式写 `binding = "ASSETS"`，否则 `env.ASSETS` 不存在，SPA 路径会整页 502/1101；
   `not_found_handling = "single-page-application"` 让未命中资产由资产层直出 `index.html`，
-  `/api/*` 等仍由 `run_worker_first` 先跑 Worker。`deploy-worker.yml` 固定 `wranglerVersion: "4"`
+  只有 `/oauth` 与 `/api/*` 的 404 兜底由 `run_worker_first` 先跑 Worker。
+  `deploy-worker.yml` 固定 `wranglerVersion: "4"`
   以保证这些 `[assets]` 配置被完整上传；
 - `getAsset()` 只走 `ASSETS.fetch`：绝不用同源 `fetch()` 代替（Worker fetch 同 zone 的另一个
   Worker 会触发 **Error 1042**）；绑定缺失/异常时抛明确错误，由主入口兜底收口；
-- `export default.fetch` 整体 try/catch：`/api/*`、`/auth`、`/oauth`、`/logout` 返回 502 JSON，
+- `export default.fetch` 整体 try/catch：`/oauth` 与 `/api/*` 返回 502 JSON，
   页面与静态请求尽量退回 SPA 外壳（都不行才纯文本 502），并记录 `console.error`。
 
-此外 `/api/progress` 的 `since` 夹到合理时间范围防 `RangeError`；
-`/api/me` 纯读 cookie、刷新页面零外部请求。前端 `initAuth`、`pollProgress` 对失败均有容错与重试。
+前端 `initAuth`、`pollProgress` 对失败均有容错与重试；登录态与进度条判定全程无 Worker 请求。
 回归用例见 `test_worker_1101.mjs`（模拟 GitHub 抖动、资产层异常、极端 since）与
 `test_progress.mjs`（进度条误判场景）。
 
@@ -433,34 +431,40 @@ SSL/TLS 出站策略。CI runner 在 GitHub 的美国网络，请求落到 IAD �
 `app.js` 调用它完成点赞 / 评论 / 新文章 / 进度条 CI 判定。
 唯一例外是 `/oauth` 用 `client_secret` 在服务端换 token（`github.com/login/oauth/access_token`，
 OAuth 协议固有约束、非 REST API），换到后以 `#gh_login_token=` fragment 回传前端，
-由浏览器直连校验后 `POST /api/session` 写 cookie，并立即 `replaceState` 清掉 hash。
-Worker 保留的只是：会话 cookie 读写（`/api/session`、`/api/me`、`/api/token`）、
-Cloudflare deployments 查询（`/api/progress`，凭据不下发浏览器）与静态资产服务。
+由浏览器直连校验后由 `session.js` 写 cookie，并立即 `replaceState` 清掉 hash。
+**Worker 现在只剩这一个动态端点** + 静态资产服务；`/api/*` 全部清空为 404 兜底，
+也不再查询 `api.cloudflare.com`（零出站、零 Cloudflare 密钥）。
+
+**进一步的削减**：登录态 cookie 改为浏览器直接读写（`assets/js/session.js`），
+OAuth 是否配置与公开的 Client ID 由构建期写入 `/auth-config.json`，授权跳转也由前端拼装；
+进度条的部署 detail 改读 `/deploy.json` 的 `deployed_at`。于是 `/api/me`、
+`/api/auth-config`、`/api/session`、`/api/token`、`/api/login`、`/api/progress`、`/auth`、
+`/logout` 以及 CI 的「同步进度条凭据」步骤、Worker 侧 Cloudflare 凭据全部移除。
 
 关键实现口径：
-- `/api/token` 把 HttpOnly cookie 里的 key 回传**同源**前端（校验 `Sec-Fetch-Site` / `Origin`），
-  `BlogGh` 只放在**内存变量**，绝不写 localStorage/sessionStorage；响应 `no-store`。
+- `session.js` 把 cookie 里的 key 交给 `BlogGh`，后者只放在**内存变量**，
+  绝不写 localStorage/sessionStorage；token 不再经过任何网络请求回传。
 - GitHub REST API 官方支持任意源 CORS、预检明确允许 `Authorization` / `Content-Type`、
   允许 GET/POST/PUT/PATCH/DELETE、且 `Access-Control-Expose-Headers` 含 `X-OAuth-Scopes`[citation:1]。
   站点 CSP `connect-src` 本就含 `https://api.github.com`；**不要**加 `X-GitHub-Api-Version` /
   `User-Agent`（不在 `Access-Control-Allow-Headers` 白名单，会令预检失败）。
-- `/api/session` 不校验 PAT 真伪并不降低安全性：key 本来就是用户自给的令牌、不落服务端存储，
-  伪造 `login`/`email` 只影响展示，后续写操作一律用 key 调 GitHub API，无效 key 自然失败。
-- 旧 `/api/love`、`/api/comment`、`/api/new-post` 返回 410，便于识别旧缓存前端；
-  `/api/login` 降级为 `/api/session` 别名（CI 自检仍用）。
-- `/api/progress?since=&ci=` 的 `ci` 由前端直连 Actions API 判定后传入，Worker 据此决定是否查
-  Cloudflare deployments；CF 凭据始终只在 Worker 内。
+- 浏览器校验 PAT 后直接写 cookie，Worker 不做令牌真伪校验：key 本来就是用户自给的令牌、
+  不落服务端存储，伪造 `login`/`email` 只影响展示，后续写操作一律用 key 调 GitHub API，
+  无效 key 自然失败。
+- 旧 `/api/love`、`/api/comment`、`/api/new-post` 连同所有 `/api/*` 一起返回 404
+  （提示刷新加载最新前端），便于识别旧缓存前端。
+- 进度条的 `ci` 由浏览器直连 Actions API 判定；Cloudflare deployments 不再查询。
 
-这样 525 的那条出站链路被完全绕开：浏览器用自己的网络栈访问 GitHub，Worker 只做同源会话。
+这样 525 的那条出站链路被完全绕开：浏览器用自己的网络栈访问 GitHub，Worker 只做 OAuth 换 token。
 代价是 **PAT 会进入页面 JS 可读范围**（见「安全提示」），站点 CSP 已限定脚本来源。
 回归用例见 `test_gh_api.mjs`、`test_worker_525.mjs`、`test_interactions.mjs`；
-CI 验证部署会断言线上 `app.js` / `gh-api.js` 确实是浏览器直连版、旧端点返回 410。
+CI 验证部署会断言线上 `app.js` / `gh-api.js` 无旧端点残留、旧端点返回 404。
 
 ## 安全提示（重要）
 
 - ⚠️ **登录态 key 是用户自给的 GitHub token（PAT / OAuth access_token）**，这是原设计明确接受的取舍
   （「虽然很不安全」）：已用 HttpOnly / Secure / SameSite=Lax / 8 小时 / 最小 scope 收敛风险。
-  为绕开边缘节点出站 525，现由 `/api/token` 把 key 回传给同源前端并只放在内存里
+  为绕开边缘节点出站 525，现由 `session.js` 从浏览器 cookie 读出 key 并只放在内存里
   （不写 localStorage），**这意味着页面 JS 能读到该令牌**：CSP 已限定 `script-src` 为
   `self` 与 `cdn.jsdelivr.net`，若将来引入 XSS 风险较高的第三方脚本，应改回服务端会话或短期签名令牌。
 - ⚠️ **任何人新建 Issue 都会触发 Agent**（已无作者身份限制）。Issue 正文原样进入模型上下文，
@@ -516,14 +520,10 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
  ├── GET /blog/<slug>/meta.json → 该文章的元数据（优化③，构建生成）
  ├── GET /interactions/users/<login>.json → 该用户的互动归档（优化①）
- ├── GET /auth /oauth /logout → Worker：GitHub OAuth 登录态
- ├── GET /api/auth-config     → Worker：登录方式可用性（OAuth 是否配置）
- ├── POST /api/session        → Worker：浏览器直连校验后写临时 cookie（零出站，避开 525）
- ├── POST /api/login          → /api/session 兼容别名（CI 自检用）
- ├── GET /api/me              → Worker：当前登录态（纯读 cookie，不含 key）
- ├── GET /api/token           → Worker：把 HttpOnly cookie 里的 key 回传同源前端（零出站）
- ├── GET /api/progress        → Worker：Cloudflare 部署状态查询（CI 判定在前端，需求⑦）
- ├── POST /api/love /comment /new-post → 410：已下放浏览器
+ ├── GET /oauth               → Worker 唯一动态端点：用 client_secret 换 token，fragment 回传
+ ├── GET /api/*               → 404 兜底：全站已无服务端 API（识别旧缓存前端）
+ ├── GET /auth-config.json    → 构建期生成：OAuth 是否配置 + 公开 Client ID（不含 Secret）
+ ├── 浏览器 cookie            → session.js：登录态读写 / 生成 state / 拼授权 URL / 退出
  ├── 浏览器直连 api.github.com → gh-api.js：登录校验 / 互动 / 投稿 / Actions 轮询
  ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
  ├── GET /mentions.json       → 构建时生成的被 @ 全局索引，/me 按 login 过滤

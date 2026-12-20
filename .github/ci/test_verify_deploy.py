@@ -80,7 +80,8 @@ def main():
         print('PASS build.mjs 注入页脚哈希、时间与静态资源版本号（源码保持占位）')
 
         auth = work / 'auth-config.json'
-        auth.write_text(json.dumps({'oauth_configured': False, 'pat_enabled': True}), encoding='utf-8')
+        auth.write_text(json.dumps({'v': 1, 'oauth_configured': False,
+                                    'client_id': '', 'pat_enabled': True}), encoding='utf-8')
         app_js = str(work / 'dist/assets/js/app.js')
         gh_api_js = str(work / 'dist/assets/js/gh-api.js')
         base = [sys.executable, str(VERIFY), '--sha', SHA,
@@ -114,11 +115,12 @@ def main():
         # pat 登录不可用
         auth.write_text(json.dumps({'pat_enabled': False}), encoding='utf-8')
         r = run(base)
-        assert r.returncode == 1 and 'PAT 登录' in r.stdout
-        print('PASS 登录端点未部署 → 验证失败')
+        assert r.returncode == 1 and '静态配置' in r.stdout
+        print('PASS 登录方式静态配置无效 → 验证失败')
 
         # 旧版前端被缓存：index.html 引用无版本号的 app.js
-        auth.write_text(json.dumps({'oauth_configured': False, 'pat_enabled': True}), encoding='utf-8')
+        auth.write_text(json.dumps({'v': 1, 'oauth_configured': False,
+                                    'client_id': '', 'pat_enabled': True}), encoding='utf-8')
         stale_html = work / 'stale.html'
         stale_html.write_text(html.replace(f'?v={SHORT}', ''), encoding='utf-8')
         cmd = base.copy()
@@ -138,7 +140,7 @@ def main():
 
         # 旧版前端（Worker 出站校验）必须被挡下，否则部分边缘节点稳定 525
         old_js = work / 'old-app.js'
-        old_js.write_text('fetch("/api/session", {method:"POST"}); login-pat', encoding='utf-8')
+        old_js.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth', encoding='utf-8')
         cmd = base.copy()
         cmd[cmd.index(app_js)] = str(old_js)
         r = run(cmd)
@@ -147,7 +149,7 @@ def main():
 
         # 缺单波浪线修复的旧前端必须被挡下
         old_tilde = work / 'old-tilde-app.js'
-        old_tilde.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        old_tilde.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                              'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                              'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
                              'BlogGh.liveInteraction; BlogGh.progressDecision; ci: "unknown"', encoding='utf-8')
@@ -159,7 +161,7 @@ def main():
 
         # 线上 app.js 是旧版进度条（无基线 sha / 线上产物核对）必须被挡下
         old_prog = work / 'old-progress-app.js'
-        old_prog.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        old_prog.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                             'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                             'ensureStrictTilde; strictTilde', encoding='utf-8')
         cmd = base.copy()
@@ -188,7 +190,7 @@ def main():
 
         # 线上 app.js 缺 @ 逻辑必须被挡下
         old_at = work / 'old-mentions-app.js'
-        old_at.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        old_at.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                           'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                           'ensureStrictTilde; strictTilde; '
                           'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
@@ -201,7 +203,7 @@ def main():
 
         # 线上 gh-api.js 缺「上游作者本人直写」修复必须被挡下
         old_owner_gh = work / 'old-owner-gh-api.js'
-        old_owner_gh.write_text('https://api.github.com; BlogGh; interact; newPost; ciStatus; '
+        old_owner_gh.write_text('https://api.github.com; BlogGh; BlogSession.token; interact; newPost; ciStatus; '
                                 'ensureFork; writeInteractions; botFeedback; parseMentions', encoding='utf-8')
         cmd = base.copy()
         cmd[cmd.index(gh_api_js)] = str(old_owner_gh)
@@ -211,7 +213,7 @@ def main():
 
         # 线上 app.js 缺本人直写文案必须被挡下
         old_owner_js = work / 'old-owner-app.js'
-        old_owner_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        old_owner_js.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                                 'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                                 'ensureStrictTilde; strictTilde; '
                                 'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
@@ -254,7 +256,7 @@ def main():
 
         # 弹窗版历史视图必须被挡下（要求直接显示在原界面）
         old_hist_js = work / 'old-history-app.js'
-        old_hist_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        old_hist_js.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                                'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                                'ensureStrictTilde; strictTilde; '
                                'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
@@ -269,7 +271,7 @@ def main():
 
         # 缺 +/- 标记与统计的旧前端必须被挡下（对比无红绿色）
         old_diff_js = work / 'old-diff-app.js'
-        old_diff_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        old_diff_js.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                                'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                                'ensureStrictTilde; strictTilde; '
                                'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
@@ -285,7 +287,7 @@ def main():
 
         # 缺横向滑动联动的旧前端必须被挡下
         no_scroll_js = work / 'no-scroll-app.js'
-        no_scroll_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        no_scroll_js.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                                 'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                                 'ensureStrictTilde; strictTilde; '
                                 'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
@@ -302,7 +304,7 @@ def main():
 
         # 旧版互绑联动（会抖）必须被挡下
         jitter_js = work / 'jitter-app.js'
-        jitter_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+        jitter_js.write_text('BlogSession.set; login-pat; sessionInfo; /auth-config.json; beginOAuth; https://api.github.com; ghDirect; '
                              'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
                              'ensureStrictTilde; strictTilde; '
                              'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
@@ -343,7 +345,7 @@ def main():
         print('PASS --repo-root 逐文件比对线上版本列表与真实 git 历史')
 
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
-        auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')
+        auth.write_text(json.dumps({'v': 1, 'pat_enabled': True, 'oauth_configured': False}), encoding='utf-8')
         d2 = work / 'dist/deploy2.json'
         d2.write_text(json.dumps({'sha': SHA, 'short': SHORT, 'deployed_at': 'x', 'run_id': ''}), encoding='utf-8')
         cmd = base.copy()

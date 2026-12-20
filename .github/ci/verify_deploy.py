@@ -35,8 +35,15 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
     assert f'/assets/js/app.js?v={short}' in html, f"index.html 未引用带 v={short} 的 app.js"
     assert f'/assets/js/translate.js?v={short}' in html, f"index.html 未引用带 v={short} 的 translate.js"
     assert f'/assets/js/gh-api.js?v={short}' in html, f"index.html 未引用带 v={short} 的 gh-api.js"
+    assert f'/assets/js/session.js?v={short}' in html, f"index.html 未引用带 v={short} 的 session.js"
     js = pathlib.Path(app_js).read_text(encoding="utf-8")
-    assert "/api/session" in js and "login-pat" in js, "线上 app.js 缺少 PAT 登录逻辑"
+    assert "BlogSession.set" in js and "login-pat" in js, "线上 app.js 缺少 PAT 登录逻辑"
+    # 登录态已全部下放浏览器：旧 Worker 端点不得残留在前端（否则等于没省）
+    for dead in ("/api/session", "/api/token", "/api/me", "/api/progress", "/api/auth-config",
+                 'fetch("/auth")', "/logout"):
+        assert dead not in js, "线上 app.js 仍残留已下放的 Worker 端点：" + dead
+    assert "sessionInfo" in js and "/auth-config.json" in js and "beginOAuth" in js, \
+        "线上 app.js 未接入本地会话 / 静态登录配置"
     # 必须是「浏览器直连 GitHub 校验」的新前端，避免旧版走 Worker 出站被 525 钉死
     assert "https://api.github.com" in js and "ghDirect" in js, \
         "线上 app.js 仍是 Worker 出站校验版（部分边缘节点会稳定 525）"
@@ -51,6 +58,8 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
         assert name in js, "线上 app.js 仍是旧版进度条（缺 " + name + "）"
     g = pathlib.Path(gh_api_js).read_text(encoding="utf-8")
     assert "https://api.github.com" in g and "BlogGh" in g, "线上 gh-api.js 不是浏览器端 GitHub API 层"
+    assert "BlogSession.token" in g and "/api/token" not in g, \
+        "线上 gh-api.js 仍走 Worker 取 key（登录态未下放）"
     for name in ("interact", "newPost", "ciStatus", "ensureFork", "writeInteractions"):
         assert name in g, f"线上 gh-api.js 缺少 {name}"
 
@@ -127,7 +136,8 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
             assert got == want[:1000], f"{file}: 线上版本列表与真实 git 历史不符（历史查看不全）"
 
     a = load_json(auth_config)
-    assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"
+    assert a.get("v") == 1 and a.get("pat_enabled") is True, "线上登录方式静态配置无效"
+    assert isinstance(a.get("oauth_configured"), bool), "线上登录方式静态配置缺 oauth_configured"
 
     print(
         "CI 验证部署：deploy.json sha=%s，页脚哈希=%s，pat_enabled=%s，run_id=%s"

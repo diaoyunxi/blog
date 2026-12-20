@@ -23,8 +23,7 @@
 | `GITHUB_CLIENT_ID` | Worker Secret | 登录用（OAuth 可选） | GitHub OAuth App 的 Client ID；不配则登录弹窗里 OAuth 灰显，仍可用 PAT 登录 |
 | `GITHUB_CLIENT_SECRET` | Worker Secret | 登录用（OAuth 可选） | GitHub OAuth App 的 Client Secret；同上 |
 | `GITHUB_OAUTH_SCOPE` | Worker Variable | 可选 | 默认 `user:email public_repo`（点赞/评论/新文章需要 fork 与写权限） |
-| `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Worker Secret / Variable | 进度条用 | Worker 侧代查部署状态；或 `CLOUDFLARE_GLOBAL_API_KEY` + `CLOUDFLARE_EMAIL` |
-| `CLOUDFLARE_WORKER_NAME` | Worker Variable | 可选 | 查部署用，默认 `blog` |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Worker Secret + 同名 Actions Secrets | OAuth 用 | Worker 换 token；构建期另用于生成 `auth-config.json`（只写公开 Client ID） |
 
 > 前几行是 **GitHub Actions 的 Secrets / Variables**；`GITHUB_CLIENT_*` 属于
 > **Cloudflare Worker Secrets**，用 `npx wrangler secret put <名称>` 或在 Cloudflare 控制台配置，
@@ -32,14 +31,9 @@
 > 未配置时登录弹窗里 OAuth 选项灰色不可点击，可直接用 PAT 登录，无需创建 OAuth App。
 > OAuth App 的回调地址与两种登录链路见 [15-GitHub-登录态.md](15-GitHub-登录态.md)。
 >
-> 同名的 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 在 **Actions** 里用于 `wrangler deploy`，
-> 在 **Worker** 里用于进度条查部署状态。Worker 侧无需手动配置：
-> `deploy-worker.yml` 每次部署成功后会用 Actions 的 Token 调 `.github/ci/sync_worker_secrets.py`
-> 自动同步到 `blog` Worker。未同步成功时进度条按 CI 成功近似判定，
-> 见 [17-进度条与部署闭环.md](17-进度条与部署闭环.md)。
->
-> `CLOUDFLARE_WORKER_NAME` 是进度条查 deployments 用的 script 名，默认 `blog`，
-> 必须与 `wrangler.toml` 的 `name` 一致。
+> `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` **只在 Actions 侧**用于
+> `wrangler deploy`。Worker 已不查询 Cloudflare deployments，进度条凭据、Worker 侧
+> `CLOUDFLARE_*` Secrets 与同步步骤全部移除，见 [17-进度条与部署闭环.md](17-进度条与部署闭环.md)。
 >
 > 单语文章的机器翻译走浏览器直连的 `client.edge` 通道，**不需要任何 Secret / Variable**；
 > 只需 `_headers` 与 `worker.js` 的 CSP `connect-src` 放行 `https://edge.microsoft.com`（已配置），

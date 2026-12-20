@@ -621,6 +621,25 @@ function buildHistory() {
   return { files: index.files_count, versions: index.versions_total, warnings: index.warnings.length };
 }
 
+/* ---------- 登录方式静态配置 ---------- */
+// 原本由 Worker 的 /api/auth-config 动态读 env。OAuth 是否配置是部署期事实，
+// 构建时写进静态文件即可；client_id 是公开值（client_secret 绝不写入）。
+function writeAuthConfig() {
+  const id = (process.env.OAUTH_CLIENT_ID || process.env.GITHUB_CLIENT_ID || "").trim();
+  const secret = (process.env.OAUTH_CLIENT_SECRET || process.env.GITHUB_CLIENT_SECRET || "").trim();
+  const configured = !!(id && secret);
+  const cfg = {
+    v: 1,
+    oauth_configured: configured,
+    client_id: configured ? id : "",
+    oauth_scope: (process.env.OAUTH_SCOPE || "user:email public_repo").trim(),
+    pat_enabled: true,
+    note: "构建期生成；PAT 登录始终可用，OAuth 仅在配置 Client ID/Secret 后可点击",
+  };
+  writeFileSync(join(DIST, "auth-config.json"), JSON.stringify(cfg, null, 2) + "\n", "utf8");
+  return cfg;
+}
+
 /* ---------- 目录结构校验：禁止「一个文件作为一个目录」 ---------- */
 // 一个目录要么是文章（含 cn.md/en.md、下面不再有子文章），要么是纯分类。
 // 存量已按「总览」下沉整理完毕，例外列表为空；任何新增违规直接让构建失败。
@@ -666,6 +685,7 @@ function main() {
   const mentions = buildMentions(posts);
   const history = buildHistory();
   const structure = validateStructure();
+  const authConfig = writeAuthConfig();
 
   // 猜你想看：构建时算好全量距离（不含自己），前端只取前 2 个
   const matrix = computeSimilarity(posts);
@@ -696,7 +716,8 @@ function main() {
     + `${Object.keys(matrix).length} 组文章距离、`
     + `${mentions.users} 位用户被 @ 索引（扫 ${mentions.files} 份互动数据）、`
     + `${history.files} 个文件的版本历史（${history.versions} 个版本快照）、`
-    + `结构校验 ${structure.article_dirs} 篇文章（${structure.exceptions} 处存量例外）-> dist/`);
+    + `结构校验 ${structure.article_dirs} 篇文章（${structure.exceptions} 处存量例外）、`
+    + `OAuth ${authConfig.oauth_configured ? "已配置" : "未配置"} -> dist/`);
 }
 
 main();
