@@ -977,6 +977,25 @@
   var HISTORY_HIDE_IDS = ["prose", "interactions", "guess-next"];
   function historyViewEl() { return document.getElementById("history-view"); }
 
+  // 并排双栏（窄屏堆叠后为上下两栏）的横向滑动联动：
+  // 滑动任意一栏，另一栏 scrollLeft / scrollTop 同步，长行对照不错位。
+  // 用「值不等才赋值」天然防回环：A→B 赋值后 B 触发 scroll，此时 A 值已相等，不再回写。
+  function bindDiffScrollSync(root) {
+    var cols = root.querySelectorAll(".history-diff__lines");
+    if (cols.length < 2) return;
+    function sync(src, dst) {
+      return function () {
+        if (dst.scrollLeft !== src.scrollLeft) dst.scrollLeft = src.scrollLeft;
+        if (dst.scrollTop !== src.scrollTop) dst.scrollTop = src.scrollTop;
+      };
+    }
+    for (var i = 0; i < cols.length; i++) {
+      for (var j = 0; j < cols.length; j++) {
+        if (i !== j) cols[i].addEventListener("scroll", sync(cols[i], cols[j]), { passive: true });
+      }
+    }
+  }
+
   function showHistoryView(label, innerHtml) {
     var view = historyViewEl();
     if (!view) return;
@@ -996,6 +1015,7 @@
       + '<button type="button" class="history-view__back" id="history-view-back">'
       + esc(t("historyBack")) + "</button></div>"
       + '<div class="history-view__content">' + innerHtml + "</div>";
+    bindDiffScrollSync(view);
     view.hidden = false;
     var back = document.getElementById("history-view-back");
     if (back) back.addEventListener("click", restoreCurrentView);

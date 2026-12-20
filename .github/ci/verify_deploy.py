@@ -75,6 +75,8 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
     assert "openHistoryModal" not in js, "线上 app.js 残留历史弹窗逻辑"
     assert "history-diff__sign" in js and "history-diff__stat" in js, \
         "线上 app.js 缺对比 +/- 标记与变更统计（高亮可能未生效）"
+    assert "bindDiffScrollSync" in js, \
+        "线上 app.js 缺双栏横向滑动联动"
     h = load_json(history_json)
     assert h.get("v") == 1 and isinstance(h.get("files"), dict), \
         "线上 history.json 不是构建时生成的版本历史索引"
