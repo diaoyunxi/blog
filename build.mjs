@@ -7,6 +7,8 @@
         dist 里的 md 只留纯正文；源码 blog/ 保持不动（Agent 仅能写 .md）。
    猜你想看：基于 md front matter 的 tags 计算「每篇 ↔ 其它各篇」的 Jaccard 距离
         （不与自己算），全量写入 dist/similarity.json，前端取前 2 个展示。
+   评论区 @：扫全站 interactions.json 的 comment.mentions（历史数据回退解析 text），
+        生成 dist/mentions.json 全局索引，/me 按登录名读取自己被 @ 的记录。
    每次 push 由 CI 重新运行，自动纳入新增文章与互动数据。
    ============================================================ */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync, statSync, rmSync } from "node:fs";
@@ -370,6 +372,75 @@ function versionAssets(html, ver) {
     (m, open, path, query, close) => `${open}${path}?v=${ver}${close}`);
 }
 
+
+/* ---------- 被 @ 全局索引（构建时生成，供 /me 按 login 过滤） ---------- */
+const MENTION_RE = /(^|[^A-Za-z0-9._%+-])@(blog\.bot|[A-Za-z0-9-]{1,39})(?![A-Za-z0-9-])/g;
+const MENTION_VALID = /^(blog\.bot|[A-Za-z0-9-]{1,39})$/;
+const MAX_MENTIONS_PER_USER = 200;
+
+function parseMentionsFromText(text) {
+  const out = [];
+  const seen = new Set();
+  MENTION_RE.lastIndex = 0;
+  let m;
+  while ((m = MENTION_RE.exec(String(text || ""))) !== null) {
+    const login = m[2];
+    if (!seen.has(login)) { seen.add(login); out.push(login); }
+  }
+  return out;
+}
+
+// 扫 dist 下所有文章的 interactions.json：优先读 comment.mentions 字段，
+// 历史评论无该字段时回退解析 text（与前端 parseMentions 同一套正则）。
+// 抽成纯函数便于回归测试；users 的 key 统一小写（GitHub login 大小写不敏感）。
+function scanMentions(blogDist, titles) {
+  const files = walk(blogDist).filter((f) => /(^|\/)interactions\.json$/.test(f));
+  const users = {};
+  for (const f of files) {
+    let d = null;
+    try { d = JSON.parse(readFileSync(f, "utf8")); } catch (_) { continue; }
+    const comments = d && Array.isArray(d.comment) ? d.comment : [];
+    const slug = relative(blogDist, dirname(f)).split(sep).join("/");
+    for (const c of comments) {
+      if (!c || typeof c !== "object") continue;
+      const raw = Array.isArray(c.mentions)
+        ? c.mentions.filter((x) => typeof x === "string")
+        : parseMentionsFromText(c.text || "");
+      const seen = new Set();
+      for (const name of raw) {
+        const key = String(name).toLowerCase();
+        if (seen.has(key) || !MENTION_VALID.test(String(name))) continue;
+        seen.add(key);
+        (users[key] = users[key] || []).push({
+          slug,
+          title: titles[slug] || slug,
+          by: String(c.name || c.email_name || "").slice(0, 80),
+          at: String(c.at || "").slice(0, 40),
+          text: String(c.text || "").slice(0, 1000),
+        });
+      }
+    }
+  }
+  for (const key of Object.keys(users)) {
+    users[key].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    users[key] = users[key].slice(-MAX_MENTIONS_PER_USER);
+  }
+  return { users, files: files.length };
+}
+
+function buildMentions(posts) {
+  const titles = {};
+  for (const p of posts) titles[p.slug] = p.title || p.slug;
+  const r = scanMentions(join(DIST, "blog"), titles);
+  writeFileSync(join(DIST, "mentions.json"), JSON.stringify({
+    v: 1,
+    generated: new Date().toISOString(),
+    note: "构建时扫描全站 interactions.json 生成；/me 按登录名读取自己被 @ 的记录，bot 也入索引",
+    users: r.users,
+  }, null, 2) + "\n", "utf8");
+  return { users: Object.keys(r.users).length, files: r.files };
+}
+
 /* ---------- 主流程 ---------- */
 function main() {
   const posts = buildPosts();
@@ -377,6 +448,7 @@ function main() {
   copyToDist();
   const metas = extractMeta();
   writeDeployInfo(deployInfo());
+  const mentions = buildMentions(posts);
 
   // 猜你想看：构建时算好全量距离（不含自己），前端只取前 2 个
   const matrix = computeSimilarity(posts);
@@ -404,7 +476,8 @@ function main() {
   writeFileSync(join(DIST, "robots.txt"),
     `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`, "utf8");
   console.log(`✅ 构建完成：${posts.length} 篇文章、${metas} 份 meta.json、`
-    + `${Object.keys(matrix).length} 组文章距离 -> dist/`);
+    + `${Object.keys(matrix).length} 组文章距离、`
+    + `${mentions.users} 位用户被 @ 索引（扫 ${mentions.files} 份互动数据）-> dist/`);
 }
 
 main();

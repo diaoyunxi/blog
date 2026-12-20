@@ -395,7 +395,8 @@ async function handleProgress(request, env) {
 
 // 缓存策略（对应 _headers 的路径级规则）
 function cacheFor(pathname) {
-  if (pathname === "/deploy.json") return "no-store"; // CI 验证部署必须读到最新产物
+  // 构建产物：/deploy.json 供 CI 验证部署，/mentions.json 供 /me 看被 @，都必须读最新
+  if (pathname === "/deploy.json" || pathname === "/mentions.json") return "no-store";
   if (pathname === "/" || pathname === "/index.html") return "no-cache";
   // 前端代码每次部署都可能变：URL 已带 ?v=<短哈希>，但仍要求可重新验证，
   // 避免老用户被 immutable 缓存钉死在旧版 app.js（会出现「没配 OAuth 就看不到 PAT 登录」）。

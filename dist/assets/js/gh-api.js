@@ -23,6 +23,10 @@
   var MAX_INTERACTIONS = 500;
   var MAX_USER_ITEMS = 500;
   var DEPLOY_WORKFLOW = "Deploy to Cloudflare Workers";
+  var BOT_MENTION = "blog.bot";
+  // @blog.bot 是保留名（含点），必须排在普通 GitHub login 规则前面；
+  // 前置字符排除邮箱 / 域名里的 @，避免把邮箱误判成 @用户。
+  var MENTION_RE = /(^|[^A-Za-z0-9._%+-])@(blog\.bot|[A-Za-z0-9-]{1,39})(?![A-Za-z0-9-])/g;
 
   // token 只放在内存里，绝不写 localStorage / sessionStorage
   var tokenCache = "";
@@ -102,6 +106,36 @@
     return e;
   }
 
+  /* ---------- 评论区 @ ---------- */
+  // 按语法解析，不校验 GitHub 用户是否真实存在（零额外 API 请求）；
+  // 同一条评论内同一 login 去重；@blog.bot 作为保留名也进入索引。
+  function parseMentions(text) {
+    var s = String(text == null ? "" : text);
+    var out = [], seen = Object.create(null), m;
+    MENTION_RE.lastIndex = 0;
+    while ((m = MENTION_RE.exec(s)) !== null) {
+      var login = m[2];
+      if (seen[login]) continue;
+      seen[login] = 1;
+      out.push(login);
+    }
+    return out;
+  }
+  // 互动 json 里的 mentions 字段只接受合法 login 或保留名，防止写入垃圾数据
+  function normalizeMentions(arr) {
+    if (!Array.isArray(arr)) return [];
+    var out = [], seen = Object.create(null);
+    for (var i = 0; i < arr.length; i++) {
+      var v = arr[i];
+      if (typeof v !== "string") continue;
+      if (v !== BOT_MENTION && !safeLogin(v)) continue;
+      if (seen[v]) continue;
+      seen[v] = 1;
+      out.push(v);
+    }
+    return out.slice(0, 30);
+  }
+
   // 文章必须真实存在于上游 main，避免往不存在的目录写互动文件
   async function interactionPathFor(slug) {
     var r = await api("/repos/" + UPSTREAM + "/contents/" + ghPath("blog/" + slug + "/cn.md") + "?ref=" + BRANCH);
@@ -155,7 +189,12 @@
             email: cleanText(x.email, 200),
             at: cleanText(x.at, 40),
           };
-          if (kind === "comment") o.text = cleanText(x.text, MAX_COMMENT);
+          if (kind === "comment") {
+            o.text = cleanText(x.text, MAX_COMMENT);
+            // 历史评论没有 mentions 字段时，构建时索引会回退解析 text；
+            // 这里保留原字段（若存在），写新评论时一定会生成。
+            if (Array.isArray(x.mentions)) o.mentions = normalizeMentions(x.mentions);
+          }
           return o;
         }).slice(-MAX_INTERACTIONS);
     });
@@ -279,7 +318,10 @@
       email: email,
       at: new Date().toISOString(),
     };
-    if (kind === "comment") entry.text = text;
+    if (kind === "comment") {
+      entry.text = text;
+      entry.mentions = parseMentions(text);
+    }
     var w = await writeInteractions(f.forkName, path, cur, entry, kind);
     if (w.duplicated) return { ok: true, duplicated: true, message: "你已经为这篇文章点过赞了" };
     try { await writeUserRecord(f.forkName, f.login, slug, kind, text); }
@@ -287,7 +329,7 @@
     var pr = await ensureInteractionPR(f.login, path);
     return {
       ok: true, kind: kind, slug: slug, path: path, fork: f.forkName,
-      at: entry.at, name: entry.name,
+      at: entry.at, name: entry.name, mentions: entry.mentions || [],
       commit: w.commit, pr: pr.url, pr_number: pr.number, pr_created: pr.created,
       note: pr.note || "", message: "已提交到你的 fork，同步 PR 合并并部署后显示",
     };
@@ -305,6 +347,36 @@
       throw fail(r.status === 403 ? 403 : 502, "创建 Issue 失败（" + r.status + "）" + apiMessage(r) + hint);
     }
     return { ok: true, number: r.data.number, url: r.data.html_url, message: "Issue 已创建，Agent 将自动生成文章" };
+  }
+
+  // 评论 @blog.bot：同时落普通评论（由 interact 完成）+ 建修订 Issue。
+  // 正文只有两行：目标文章路径 + 评论原文；文章地址/标题/评论者都不写，
+  // 「用 edit_article 整篇重写、保留 source_issue」由 Agent 提示词规则承担。
+  async function botFeedback(payload) {
+    var slug = safeSlug(payload && payload.slug);
+    var text = cleanText(payload && payload.text, MAX_COMMENT);
+    if (!slug) throw fail(400, "文章路径非法");
+    if (!text) throw fail(400, "评论内容不能为空");
+    var body = "目标文章：blog/" + slug + "/cn.md\n" + text;
+    var r = await api("/repos/" + UPSTREAM + "/issues", {
+      method: "POST", body: { title: "[文章修订]", body: body },
+    });
+    if (!r.ok) {
+      var hint = (r.status === 403 || r.status === 401) ? "（需要 public_repo 权限，请重新授权）" : "";
+      throw fail(r.status === 403 ? 403 : 502, "创建修订 Issue 失败（" + r.status + "）" + apiMessage(r) + hint);
+    }
+    return { ok: true, number: r.data.number, url: r.data.html_url, message: "修订请求已提交" };
+  }
+
+  // 文章作者判定：meta/posts 的 source_issue 反查 Issue 提出者，与当前登录者比对。
+  // 与 check_changes.py 的 creator_of 口径一致，因此该 Issue 提出者一定在 owned 清单里。
+  async function isArticleAuthor(sourceIssue, login) {
+    var m = /\/issues\/(\d+)/.exec(String(sourceIssue || "")) || /#(\d+)/.exec(String(sourceIssue || ""));
+    var me = String(login || "").toLowerCase();
+    if (!m || !me) return false;
+    var r = await api("/repos/" + UPSTREAM + "/issues/" + m[1]);
+    var who = r.ok && r.data && r.data.user && r.data.user.login;
+    return !!who && String(who).toLowerCase() === me;
   }
 
   // 需求⑦：直连查 GitHub Actions runs，判定 CI 阶段。
@@ -390,12 +462,14 @@
 
   root.BlogGh = {
     token: token, clearToken: clearToken, api: api,
-    interact: interact, newPost: newPost, ciStatus: ciStatus,
+    interact: interact, newPost: newPost, botFeedback: botFeedback,
+    isArticleAuthor: isArticleAuthor, parseMentions: parseMentions, ciStatus: ciStatus,
     liveDeploy: liveDeploy, liveInteraction: liveInteraction,
     progressDecision: progressDecision,
     // 内部函数暴露给回归测试使用
     _internal: {
       ghPath: ghPath, safeSlug: safeSlug, normalizeInteractions: normalizeInteractions,
+      normalizeMentions: normalizeMentions,
       base64Encode: base64Encode, base64Decode: base64Decode,
     },
   };

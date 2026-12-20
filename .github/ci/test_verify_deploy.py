@@ -81,7 +81,8 @@ def main():
                 '--index-html', str(work / 'dist/index.html'),
                 '--auth-config', str(auth),
                 '--app-js', app_js,
-                '--gh-api-js', gh_api_js]
+                '--gh-api-js', gh_api_js,
+                '--mentions-json', str(work / 'dist/mentions.json')]
         r = run(base)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'CI 验证部署' in r.stdout
@@ -166,6 +167,28 @@ def main():
         r = run(cmd)
         assert r.returncode == 1 and '不是浏览器端 GitHub API 层' in r.stdout
         print('PASS 线上 gh-api.js 缺浏览器端实现 → 验证失败')
+
+        # 被 @ 全局索引必须在线上产物里
+        bad_mentions = work / 'bad-mentions.json'
+        bad_mentions.write_text(json.dumps({'v': 0, 'users': []}), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(work / 'dist/mentions.json'))] = str(bad_mentions)
+        r = run(cmd)
+        assert r.returncode == 1 and '被 @ 全局索引' in r.stdout
+        print('PASS 线上缺被 @ 全局索引 → 验证失败')
+
+        # 线上 app.js 缺 @ 逻辑必须被挡下
+        old_at = work / 'old-mentions-app.js'
+        old_at.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+                          'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
+                          'ensureStrictTilde; strictTilde; '
+                          'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
+                          'BlogGh.liveInteraction; BlogGh.progressDecision; ci: "unknown"', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(old_at)
+        r = run(cmd)
+        assert r.returncode == 1 and '评论区 @ 逻辑' in r.stdout
+        print('PASS 线上 app.js 缺评论区 @ 逻辑 → 验证失败')
 
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
         auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')

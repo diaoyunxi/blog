@@ -253,6 +253,30 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 [doc/16-互动与投稿.md](doc/16-互动与投稿.md)。
 提交后需等 PR 合并与部署才显示；需求⑦的进度条会把这段等待自动化。
 
+## 评论区 @ 与 @blog.bot 修订
+
+**存储仍与普通 JSON 完全一致**：`comment` 条目只多一个 `mentions` 数组字段
+（前端提交时按语法解析、去重后写入），不引入新的存储机制；历史评论没有该字段时，
+构建时索引会回退解析 `text`，因此老数据照样能被 @ 到。
+
+- 解析：`@login` 按 GitHub 用户名规则 `[A-Za-z0-9-]{1,39}`，`@blog.bot` 作保留名优先匹配；
+  一条评论内同一对象只记一次；邮箱里的 `@` 不误判；**零额外 API 请求**（不校验用户是否真实存在）。
+  展示时 `@login` 渲染成 GitHub 主页链接，`@blog.bot` 保留纯文本。
+- **被 @ 全局索引**：`build.mjs` 扫全站 `interactions.json` 生成 `dist/mentions.json`
+  （`users` 以小写 login 为键）。`/me` 顶部是独立「被 @」区块，只读这一个文件按自己 login 过滤，
+  不遍历全站；`blog.bot` 也入索引。
+- **`@blog.bot` 修订**：同一条评论**既落评论区、又建 Issue**。Issue 标题固定 `[文章修订]`，
+  正文只有两行——`目标文章：blog/<slug>/cn.md` 与评论原文（文章地址、标题、评论者都不写）。
+  `issue-blog-agent` 识别该模板后强制 `edit_article` 整篇重写目标文章、保留原 `source_issue`；
+  workflow 还会校验落盘文件与首行路径一致，不一致丢弃重跑。
+- **仅文章作者可 @blog.bot**：前端用 `posts.json` 的 `source_issue` 反查 Issue 提出者，
+  与当前登录者比对；查不到时保守禁用。这与 `check_changes.py` 的 `creator_of` 同口径，
+  所以修订 Issue 的提出者一定在 owned 清单里，**不需要改动 Agent 的归属规则**。
+- 进度条仍按「本次评论记录上线」的精确指纹判定完成，不等 Agent 修订（耗时更长）；
+  修订完成后是另一次部署，页脚哈希随之变化。
+
+回归用例见 `test_mentions.mjs`，完整口径见 [doc/16-互动与投稿.md](doc/16-互动与投稿.md)。
+
 ## 进度条与部署闭环（需求⑦）
 
 右下角浮动图标在点赞 / 评论 / 请求新文章提交成功后自动出现，点击展开显示
@@ -470,6 +494,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── POST /api/love /comment /new-post → 410：已下放浏览器
  ├── 浏览器直连 api.github.com → gh-api.js：登录校验 / 互动 / 投稿 / Actions 轮询
  ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
+ ├── GET /mentions.json       → 构建时生成的被 @ 全局索引，/me 按 login 过滤
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
@@ -485,7 +510,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
   双 `~~` 仍交回内置 del 规则保留删除线能力；回归用例见 `test_markdown_tilde.mjs`。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`，不再写 200 rewrite）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看、单语文章机器翻译。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论（支持 @ 与 @blog.bot 修订）、请求新文章、部署进度条、个人页「被 @」、猜你想看、单语文章机器翻译。
 
 ### 构建
 

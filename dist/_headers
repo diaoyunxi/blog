@@ -30,3 +30,5 @@
   Cache-Control: no-cache
 /deploy.json
   Cache-Control: no-store
+/mentions.json
+  Cache-Control: no-store

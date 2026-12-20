@@ -116,14 +116,15 @@ jobs:
           for attempt in $(seq 1 12); do
             echo "::group::CI 验证部署 第 ${attempt} 次尝试"
             bad=0
-            for path in / /posts.json "/assets/js/app.js?v=${SHORT}" "/assets/js/gh-api.js?v=${SHORT}" /assets/js/translate.js /deploy.json /api/auth-config; do
+            for path in / /posts.json "/assets/js/app.js?v=${SHORT}" "/assets/js/gh-api.js?v=${SHORT}" /assets/js/translate.js /deploy.json /mentions.json /api/auth-config; do
               q=""
-              if [ "$path" = "/" ] || [ "$path" = "/deploy.json" ]; then q="$CACHE_BUST"; fi
+              if [ "$path" = "/" ] || [ "$path" = "/deploy.json" ] || [ "$path" = "/mentions.json" ]; then q="$CACHE_BUST"; fi
               code=$(curl -sS -m 20 -o /tmp/site-check.out -w "%{http_code}" -A "$UA" "$URL$path$q" || echo ERR)
               echo "CI 验证部署 $path -> HTTP $code, $(wc -c < /tmp/site-check.out) bytes"
               if [ "$code" != "200" ]; then bad=1; continue; fi
               if [ "$path" = "/" ]; then cp /tmp/site-check.out /tmp/index.out; fi
               if [ "$path" = "/deploy.json" ]; then cp /tmp/site-check.out /tmp/deploy.json; fi
+              if [ "$path" = "/mentions.json" ]; then cp /tmp/site-check.out /tmp/mentions.json; fi
               if [ "$path" = "/api/auth-config" ]; then cp /tmp/site-check.out /tmp/auth-config.json; fi
               if [ "$path" = "/assets/js/app.js?v=${SHORT}" ]; then cp /tmp/site-check.out /tmp/app.js; fi
               if [ "$path" = "/assets/js/gh-api.js?v=${SHORT}" ]; then cp /tmp/site-check.out /tmp/gh-api.js; fi
@@ -134,7 +135,8 @@ jobs:
               --index-html /tmp/index.out \
               --auth-config /tmp/auth-config.json \
               --app-js /tmp/app.js \
-              --gh-api-js /tmp/gh-api.js; then
+              --gh-api-js /tmp/gh-api.js \
+              --mentions-json /tmp/mentions.json; then
               VERIFIED=1
               echo "::endgroup::"
               break

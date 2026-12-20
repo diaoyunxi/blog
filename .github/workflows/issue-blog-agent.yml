@@ -265,6 +265,28 @@ jobs:
             fi
 
             echo "✅ 第 $attempt 次归属校验通过"
+
+            # —— 守卫三：@blog.bot 修订模板的目标路径必须与落盘文件一致 ——
+            # 正文首行「目标文章：blog/<slug>/cn.md」+ 评论原文；只认这一行做定位，
+            # 文章地址/标题/评论者都不写进模板。避免模型改到作者名下别的文章。
+            BOT_TARGET="$(head -n 1 "$ISSUE_BODY_FILE" | sed -n 's/^目标文章：//p' | tr -d '\r' | sed 's/[[:space:]]*$//')"
+            if [ -n "$BOT_TARGET" ]; then
+              if ! printf '%s\n' "$BOT_TARGET" | grep -qE '^blog/.+/cn\.md$'; then
+                echo "::warning::第 $attempt 次：修订模板目标路径格式非法：$BOT_TARGET"
+                reset_workspace
+                attempt=$((attempt + 1))
+                continue
+              fi
+              if ! printf '%s\n' "$CHANGED" | grep -Fxq "$BOT_TARGET"; then
+                echo "::warning::第 $attempt 次：修订模板目标 $BOT_TARGET 与实际改动不一致，丢弃重跑"
+                printf '%s\n' "$CHANGED" | sed 's/^/  ✗ /'
+                reset_workspace
+                attempt=$((attempt + 1))
+                continue
+              fi
+              echo "✅ 第 $attempt 次修订目标校验通过：$BOT_TARGET"
+            fi
+
             echo "attempts=$attempt" >> "$GITHUB_OUTPUT"
             ok=1
             break

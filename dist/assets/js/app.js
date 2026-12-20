@@ -60,6 +60,12 @@
         newPostSubmit: "提交请求",
         newPostDone: "提交成功",
         commentRequired: "评论内容不能为空",
+        botOnlyAuthor: "只有文章作者可以使用 @blog.bot 请求修订",
+        botChecking: "正在核验文章作者身份…",
+        botIssueDone: "修订请求已提交，AI 将按评论改写这篇文章",
+        mentionTitle: "被 @",
+        mentionEmpty: "还没有人 @ 你。",
+        mentionBy: "来自",
         submitFailed: "提交失败",
         progressRunning: "运行中",
         progressDone: "已完成",
@@ -148,6 +154,12 @@
         newPostSubmit: "Submit request",
         newPostDone: "Submitted",
         commentRequired: "Comment cannot be empty",
+        botOnlyAuthor: "Only the article author can use @blog.bot to request a revision",
+        botChecking: "Verifying article authorship…",
+        botIssueDone: "Revision requested; the AI will rewrite this article",
+        mentionTitle: "Mentions",
+        mentionEmpty: "No one has mentioned you yet.",
+        mentionBy: "from",
         submitFailed: "Submit failed",
         progressRunning: "Running",
         progressDone: "Done",
@@ -892,7 +904,7 @@
 
         window.scrollTo(0, 0);
         updateProgress();
-        initInteractions(post.slug);
+        initInteractions(post.slug, post.source_issue || "");
         // 只翻译 md 渲染出来的标题与正文（连同目录标题），不动 UI 文案与其它页面区域
         maybeTranslatePost(
           [document.querySelector(".article-head__title"), prose, side].filter(Boolean),
@@ -935,6 +947,19 @@
     el.hidden = false;
   }
 
+  // 把已转义过的评论文本里的 @login 渲染成 GitHub 主页链接。
+  // 输入必须是 esc() 之后的结果；@blog.bot 是保留名，不链到任何主页。
+  function linkMentions(escaped) {
+    return String(escaped || "").replace(
+      /(^|[^A-Za-z0-9._%+-])@(blog\.bot|[A-Za-z0-9-]{1,39})(?![A-Za-z0-9-])/g,
+      function (all, pre, login) {
+        if (login === "blog.bot") return pre + "@blog.bot";
+        return pre + '<a class="comment-item__mention" href="https://github.com/'
+          + login + '" target="_blank" rel="noopener">@' + login + "</a>";
+      }
+    );
+  }
+
   function renderInteractions(data, email) {
     var loves = data && Array.isArray(data.love) ? data.love : [];
     var comments = data && Array.isArray(data.comment) ? data.comment : [];
@@ -959,24 +984,39 @@
         + esc(c.name || c.email_name || "?") + "</span>";
       if (c.at) html += '<time class="comment-item__time">' + esc(String(c.at).slice(0, 10)) + "</time>";
       html += "</div>";
-      html += '<p class="comment-item__text">' + esc(c.text || "") + "</p></div>";
+      html += '<p class="comment-item__text">' + linkMentions(esc(c.text || "")) + "</p></div>";
     });
     list.innerHTML = html;
   }
 
-  function initInteractions(slug) {
+  function initInteractions(slug, sourceIssue) {
     var btn = document.getElementById("love-btn");
     var submit = document.getElementById("comment-submit");
     var textarea = document.getElementById("comment-text");
     var hint = document.getElementById("interactions-hint");
     var logged = false;
     var email = "";
+    var login = "";
+    var authorPromise = null;
+
+    // 仅文章作者可 @blog.bot：source_issue 反查 Issue 提出者，与 /api/me 的 login 比对。
+    // 与 check_changes.py 的 creator_of 同口径，保证修订 Issue 的提出者一定在 owned 清单里。
+    // 查不到（无 source_issue / API 失败）时保守返回 false，普通 @ 不受影响。
+    function checkBotAllowed() {
+      if (!logged || !login || !sourceIssue) return Promise.resolve(false);
+      if (!authorPromise) {
+        authorPromise = window.BlogGh.isArticleAuthor(sourceIssue, login)
+          .catch(function () { return false; });
+      }
+      return authorPromise;
+    }
 
     fetch("/api/me", { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
       .then(function (d) {
         logged = !!d.logged_in;
         email = d.email || "";
+        login = d.login || "";
         if (btn) btn.disabled = false;
         if (!logged && hint) hint.textContent = t("loginFirst");
       })
@@ -1018,13 +1058,33 @@
         });
       });
     }
+    // @blog.bot 分支：评论照常落盘，同时创建修订 Issue 让 Agent 改写这篇文章。
+    // 进度条仍按本次评论记录上线判定，不等待 Agent 修订（耗时更长）。
+    function submitComment(text) {
+      submitInteraction("comment", { slug: slug, text: text }, function (d) {
+        if (textarea) textarea.value = "";
+        if (d && d.mentions && d.mentions.indexOf("blog.bot") >= 0) {
+          window.BlogGh.botFeedback({ slug: slug, text: text })
+            .then(function (r) { showInteractionMsg(t("botIssueDone") + " #" + r.number, false); })
+            .catch(function (e) { showInteractionMsg(e.message || t("submitFailed"), true); });
+        }
+      });
+    }
+
     if (submit) {
       submit.addEventListener("click", function () {
         var text = textarea ? textarea.value.trim() : "";
         if (!text) { showInteractionMsg(t("commentRequired"), true); return; }
-        submitInteraction("comment", { slug: slug, text: text }, function () {
-          if (textarea) textarea.value = "";
-        });
+        if (/@blog\.bot/.test(text)) {
+          if (!logged) { showInteractionMsg(t("loginFirst"), true); return; }
+          showInteractionMsg(t("botChecking"), false);
+          checkBotAllowed().then(function (ok) {
+            if (!ok) { showInteractionMsg(t("botOnlyAuthor"), true); return; }
+            submitComment(text);
+          });
+          return;
+        }
+        submitComment(text);
       });
     }
   }
@@ -1328,6 +1388,11 @@
     html += esc(t("back")) + "</a>";
     html += '<h1 class="me-page__title">' + esc(t("meTitle")) + "</h1>";
     html += '<p class="me-page__sub">' + esc(t("meSub")) + "</p>";
+    // 被 @ 独立区块：读构建时生成的全局索引，按自己 login 取数组，不遍历全站
+    html += '<section class="me-mentions" id="me-mentions">';
+    html += '<h2 class="me-mentions__title">' + esc(t("mentionTitle")) + "</h2>";
+    html += '<div class="me-mentions__list" id="me-mentions-list"><p class="me-page__empty">' + esc(t("loading")) + "</p></div>";
+    html += "</section>";
     html += '<div class="me-page__list" id="me-list"><p class="me-page__empty">' + esc(t("loading")) + "</p></div>";
     html += "</div>";
     app.innerHTML = html;
@@ -1339,8 +1404,37 @@
       .then(function (d) {
         if (!d.logged_in || !d.login) {
           list.innerHTML = '<p class="me-page__empty">' + esc(t("loginFirst")) + "</p>";
+          var ml = document.getElementById("me-mentions-list");
+          if (ml) ml.innerHTML = '<p class="me-page__empty">' + esc(t("loginFirst")) + "</p>";
           return null;
         }
+        // 被 @ 区块与活动列表并行加载，互不阻断
+        fetch("/mentions.json?t=" + Date.now())
+          .then(function (r) { return r.ok ? r.json() : { users: {} }; })
+          .then(function (data) {
+            var el = document.getElementById("me-mentions-list");
+            if (!el) return;
+            var users = (data && data.users) || {};
+            var arr = users[String(d.login).toLowerCase()] || users[d.login] || [];
+            if (!Array.isArray(arr) || !arr.length) {
+              el.innerHTML = '<p class="me-page__empty">' + esc(t("mentionEmpty")) + "</p>";
+              return;
+            }
+            el.innerHTML = arr.slice().reverse().map(function (it) {
+              var row = '<div class="me-mentions__item">';
+              row += '<a class="me-page__link" href="' + postUrl(it.slug || "") + '">'
+                + esc(it.title || it.slug || "") + "</a>";
+              row += '<span class="me-mentions__by">' + esc(t("mentionBy")) + " "
+                + esc(it.by || "?") + "</span>";
+              if (it.at) row += '<time class="me-page__time">' + esc(String(it.at).slice(0, 10)) + "</time>";
+              if (it.text) row += '<p class="me-page__text">' + linkMentions(esc(it.text)) + "</p>";
+              return row + "</div>";
+            }).join("");
+          })
+          .catch(function () {
+            var el = document.getElementById("me-mentions-list");
+            if (el) el.innerHTML = '<p class="me-page__empty">' + esc(t("mentionEmpty")) + "</p>";
+          });
         return fetch("/interactions/users/" + encodeURIComponent(d.login) + ".json?t=" + Date.now())
           .then(function (r) { return r.ok ? r.json() : { items: [] }; })
           .then(function (data) {

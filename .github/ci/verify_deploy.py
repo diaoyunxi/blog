@@ -15,7 +15,7 @@ def load_json(path):
         return json.load(f)
 
 
-def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js):
+def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js, mentions_json):
     short = sha[:7]
     d = load_json(deploy_json)
     assert d.get("sha") == sha, f"线上 deploy.json sha={d.get('sha')}，期望 {sha}"
@@ -53,6 +53,15 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js):
     for name in ("interact", "newPost", "ciStatus", "ensureFork", "writeInteractions"):
         assert name in g, f"线上 gh-api.js 缺少 {name}"
 
+    # 评论区 @ 必须已上线：前端有解析/修订链路，构建产物有全局索引
+    assert "BlogGh.botFeedback" in js and "mentionTitle" in js and "linkMentions" in js, \
+        "线上 app.js 缺评论区 @ 逻辑"
+    assert "botFeedback" in g and "parseMentions" in g, \
+        "线上 gh-api.js 缺 @ 解析或修订 Issue 逻辑"
+    m = load_json(mentions_json)
+    assert m.get("v") == 1 and isinstance(m.get("users"), dict), \
+        "线上 mentions.json 不是构建时生成的被 @ 全局索引"
+
     a = load_json(auth_config)
     assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"
 
@@ -71,9 +80,11 @@ def main():
     p.add_argument("--auth-config", required=True)
     p.add_argument("--app-js", required=True)
     p.add_argument("--gh-api-js", required=True)
+    p.add_argument("--mentions-json", required=True)
     a = p.parse_args()
     try:
-        return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js, a.gh_api_js)
+        return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js,
+                      a.gh_api_js, a.mentions_json)
     except (AssertionError, OSError, ValueError, KeyError) as e:
         # 由 workflow 在重试耗尽后统一发 ::error::，避免传播延迟期间的多次误报
         print(f"CI 验证部署未通过：{e}")

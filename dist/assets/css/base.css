@@ -1344,3 +1344,25 @@ a.crumb__item { text-decoration: none; }
   .deploy-progress { right: var(--space-3); bottom: var(--space-3); }
   .me-page__title { font-size: 1.6rem; }
 }
+
+/* 评论区 @ 链接（@blog.bot 保留纯文本，不渲染成链接） */
+.comment-item__mention { color: var(--accent-text); text-decoration: none; font-weight: 600; }
+.comment-item__mention:hover { text-decoration: underline; }
+
+/* /me 独立「被 @」区块：读构建时生成的 mentions.json 全局索引 */
+.me-mentions {
+  margin: 0 0 var(--space-7);
+  padding: var(--space-5);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.me-mentions__title { font-family: var(--font-serif); font-size: 1.15rem; margin: 0 0 var(--space-4); }
+.me-mentions__list { display: flex; flex-direction: column; gap: var(--space-3); }
+.me-mentions__item {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.me-mentions__item:last-child { border-bottom: 0; padding-bottom: 0; }
+.me-mentions__by { color: var(--text-3); font-size: 0.76rem; }

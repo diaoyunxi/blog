@@ -856,8 +856,17 @@ TOOL_FUNCS = {
 }
 
 
+def bot_revision_target() -> str:
+    """@blog.bot 修订 Issue 的目标文章路径（正文首行「目标文章：...」）。"""
+    first = ISSUE_BODY.splitlines()[0] if ISSUE_BODY else ""
+    m = re.match(r"^目标文章：(blog/.+/cn\.md)\s*$", first.strip())
+    return m.group(1) if m else ""
+
+
 def guess_intent() -> str:
     """根据 Issue 标题+正文粗判意图，决定强制落盘时锁定哪个工具。"""
+    if bot_revision_target():
+        return "edit_article"
     text = f"{ISSUE_TITLE}\n{ISSUE_BODY}"
     del_words = ("删除", "删掉", "删去", "移除", "去掉", "不要这篇", "下架")
     edit_words = ("修改", "改一", "更新", "修订", "补充", "纠错", "改正", "重写", "改写", "调整")
@@ -1007,11 +1016,33 @@ SYSTEM_PROMPT = f"""你是一个"中文技术博客写作 Agent"，运行在 Git
 14. 一次运行只做一种「产出」操作、只调用一次 save_article / edit_article / delete_article 三选一。
    唯一例外：`move_article` 是结构整理，不算产出，**并列场景下必须 move + save 两步连做**
    （先下沉已有文章，再写新文章），两者会在同一次提交里一起落盘。
+15. **评论区修订模板**：若 Issue 正文首行为 `目标文章：blog/<路径>/cn.md`
+   （标题为 `[文章修订]`），这是读者在评论里 @blog.bot 发起的修订请求：
+   - **必须调用 `edit_article`**，`target_file` 严格等于该行的路径，整篇重写目标文章；
+     绝不能用 `save_article` 另写新文章，也不要改动其它文章。
+   - 首行之后的正文是读者评论原文，即本次唯一的需求内容，按它逐条落实修改。
+   - 保留原 front matter 的 `source_issue`，把 `date` 更新为 {TODAY}；
+     正文里不要提及 Issue、机器人、评论或本流程。
+   - 系统会校验落盘文件与该行路径一致，不一致会丢弃本次结果重跑。
 
 最后必须落盘（或按第 5 条明确说明无权改动），成功后用一句话总结即可。
 
 补充：Issue 正文已在下面完整给出，不要为了读 Issue 再去调用工具；
 `read_file` 只在你想确认某篇已有文章的原文时使用。"""
+
+
+def bot_revision_hint() -> str:
+    """评论区 @blog.bot 修订模板：把目标路径明确注入 user prompt。"""
+    target = bot_revision_target()
+    if not target:
+        return ""
+    return (
+        "⚠️ 本次是评论区 @blog.bot 发起的**文章修订**请求（模板 Issue）。\n"
+        f"目标文章（唯一可改动文件）：`{target}`\n"
+        "必须调用 `edit_article` 且 `target_file` 等于上面这个相对路径，整篇重写；"
+        "首行之后的评论原文即修改需求；保留原 front matter 的 `source_issue`。\n"
+        "禁止 `save_article` 新增文章，禁止改动其它文件。"
+    )
 
 
 def existing_article_hint() -> str:
@@ -1230,6 +1261,7 @@ def build_user_prompt() -> str:
         f"日期: {TODAY}\n\n"
         f"当前博客目录结构（根目录 {BLOG_DIR_NAME}/，全部为中文）：\n{blog_tree()}\n\n"
         f"{owned_files_hint()}\n\n"
+        f"{bot_revision_hint()}\n\n"
         f"{existing_article_hint()}\n\n"
         f"Issue 正文（需求）如下：\n-----\n{ISSUE_BODY}\n-----\n\n"
         "请先判断操作类型（新增 / 修改 / 删除），需要核实时先检索，"
@@ -1312,6 +1344,8 @@ def run_agent() -> None:
     force_tool = os.getenv("FORCE_TOOL") or guess_intent()
     # 本 Issue 若已生成过文章，强制落盘时也必须锁定为「修改」，否则会再新增一篇重复的
     if existing_article_hint() and force_tool == "save_article":
+        force_tool = "edit_article"
+    if bot_revision_target():
         force_tool = "edit_article"
     trace(f"意图判定：强制落盘时锁定 {force_tool}")
 
