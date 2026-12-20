@@ -979,20 +979,73 @@
 
   // 并排双栏（窄屏堆叠后为上下两栏）的横向滑动联动：
   // 滑动任意一栏，另一栏 scrollLeft / scrollTop 同步，长行对照不错位。
-  // 用「值不等才赋值」天然防回环：A→B 赋值后 B 触发 scroll，此时 A 值已相等，不再回写。
+  //
+  // 防抖动关键：不能两栏互绑 scroll 后直接互写。惯性/触摸滚动是异步持续的，
+  // 被动栏被程序赋值后自己也会触发 scroll，反过来把主动栏往回拉，两栏互相拉扯就抖。
+  // 这里只认一个「leader」：用户按下 / 滚轮 / 触摸的那一栏（无交互时取首个 scroll 源），
+  // 惯性滚动期间 debounce 保持 leader 不变；被动栏的 scroll 一律忽略。
+  // 一帧内的多次 scroll 用 rAF 合并成一次写入。
   function bindDiffScrollSync(root) {
     var cols = root.querySelectorAll(".history-diff__lines");
     if (cols.length < 2) return;
-    function sync(src, dst) {
-      return function () {
-        if (dst.scrollLeft !== src.scrollLeft) dst.scrollLeft = src.scrollLeft;
-        if (dst.scrollTop !== src.scrollTop) dst.scrollTop = src.scrollTop;
-      };
-    }
-    for (var i = 0; i < cols.length; i++) {
+    var leader = null, frame = 0, releaseTimer = 0; // frame 只作「本帧已排队」标志，不存 rAF 句柄
+
+    // 两栏内容最长行不同时，被动栏的 scrollLeft 会被自身 scrollWidth 上限 clamp，
+    // 造成"跟不上"的视觉回弹。用零高度占位把两栏可滚宽度拉齐。
+    function alignWidths() {
+      var maxW = 0;
+      for (var i = 0; i < cols.length; i++) maxW = Math.max(maxW, cols[i].scrollWidth);
+      if (!maxW) return;
       for (var j = 0; j < cols.length; j++) {
-        if (i !== j) cols[i].addEventListener("scroll", sync(cols[i], cols[j]), { passive: true });
+        var sp = document.createElement("div");
+        sp.className = "history-diff__spacer";
+        sp.style.width = maxW + "px";
+        cols[j].appendChild(sp);
       }
+    }
+    alignWidths();
+
+    function apply() {
+      frame = 0;
+      if (!leader) return;
+      var x = leader.scrollLeft, y = leader.scrollTop;
+      for (var i = 0; i < cols.length; i++) {
+        var c = cols[i];
+        if (c === leader) continue;
+        if (c.scrollLeft !== x) c.scrollLeft = x;
+        if (c.scrollTop !== y) c.scrollTop = y;
+      }
+    }
+    function keepLeader() {
+      if (releaseTimer) clearTimeout(releaseTimer);
+      // 滚动停止后再释放；惯性滚动全程只由同一栏主导
+      releaseTimer = setTimeout(function () { releaseTimer = 0; leader = null; }, 260);
+    }
+    function onScroll(src) {
+      if (leader && leader !== src) {
+        // 被动栏（含程序化赋值触发的 scroll）：静默对齐到 leader，不抢主导权、
+        // 不安排新帧。值相等时什么都不做，天然无回环、无惯性互拉。
+        var x = leader.scrollLeft, y = leader.scrollTop;
+        if (src.scrollLeft !== x) src.scrollLeft = x;
+        if (src.scrollTop !== y) src.scrollTop = y;
+        return;
+      }
+      if (!leader) leader = src;
+      keepLeader();
+      // 先占位再排队：apply 里清 0。避免「rAF 回调先于句柄赋值返回」的竞态，
+      // 也无需 cancelAnimationFrame。
+      if (!frame) { frame = 1; requestAnimationFrame(apply); }
+    }
+    function claim(src) { leader = src; keepLeader(); }
+
+    for (var i = 0; i < cols.length; i++) {
+      (function (c) {
+        c.addEventListener("scroll", function () { onScroll(c); }, { passive: true });
+        // 用户意图先于 scroll 到达，避免惯性中途被另一栏抢走 leader
+        ["pointerdown", "wheel", "touchstart"].forEach(function (ev) {
+          c.addEventListener(ev, function () { claim(c); }, { passive: true });
+        });
+      })(cols[i]);
     }
   }
 
@@ -1015,8 +1068,8 @@
       + '<button type="button" class="history-view__back" id="history-view-back">'
       + esc(t("historyBack")) + "</button></div>"
       + '<div class="history-view__content">' + innerHtml + "</div>";
-    bindDiffScrollSync(view);
     view.hidden = false;
+    bindDiffScrollSync(view);
     var back = document.getElementById("history-view-back");
     if (back) back.addEventListener("click", restoreCurrentView);
     window.scrollTo(0, 0);

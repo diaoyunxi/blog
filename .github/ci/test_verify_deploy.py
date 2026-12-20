@@ -299,6 +299,23 @@ def main():
         assert r.returncode == 1 and '横向滑动联动' in r.stdout
         print('PASS 线上缺双栏横向滑动联动 → 验证失败')
 
+        # 旧版互绑联动（会抖）必须被挡下
+        jitter_js = work / 'jitter-app.js'
+        jitter_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+                             'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
+                             'ensureStrictTilde; strictTilde; '
+                             'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
+                             'BlogGh.liveInteraction; BlogGh.progressDecision; ci: "unknown"; '
+                             'BlogGh.botFeedback; mentionTitle; linkMentions; interactionDirect; '
+                             'initHistory; diffRows; history-compare; showHistoryView; '
+                             'restoreCurrentView; history-view; prevHidden; '
+                             'history-diff__sign; history-diff__stat; bindDiffScrollSync', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(jitter_js)
+        r = run(cmd)
+        assert r.returncode == 1 and '惯性会左右抖动' in r.stdout
+        print('PASS 线上仍是互绑 scroll 的旧版联动 → 验证失败')
+
         # 带 --repo-root 时逐文件比对线上 sha 列表与真实 git 历史
         r = run(base + ['--repo-root', str(work)])
         assert r.returncode == 0, r.stdout + r.stderr

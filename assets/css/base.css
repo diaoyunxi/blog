@@ -1435,8 +1435,9 @@ a.crumb__item { text-decoration: none; }
 .history-diff__label { padding: 6px var(--space-3); margin: 0; background: var(--surface-2); font-size: 0.76rem; font-weight: 700; color: var(--text-2); }
 .history-diff__lines {
   font-family: monospace; font-size: 0.74rem; line-height: 1.65;
-  overflow-x: auto; overscroll-behavior-x: contain;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-behavior: auto;
 }
+.history-diff__spacer { height: 0; flex: none; pointer-events: none; }
 /* min-width:100% 让背景铺满整列（短行也不会看起来没颜色）；width:max-content 让长行可横向滚 */
 .history-diff__line {
   display: flex; gap: var(--space-2); padding: 0 6px;
