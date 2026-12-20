@@ -14,6 +14,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync, statSync, rmSync } from "node:fs";
 import { join, dirname, relative, extname, sep } from "node:path";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -441,6 +442,67 @@ function buildMentions(posts) {
   return { users: Object.keys(r.users).length, files: r.files };
 }
 
+
+/* ---------- 文章版本历史（构建时静态索引 + 版本快照） ---------- */
+// deploy-worker.yml 的 checkout 已设 fetch-depth: 0，这里能拿到全量 git 历史。
+// 对每个 cn.md / en.md 用 `git log --follow` 取「该文件所有有变更的提交」，
+// 再用 `git show <sha>:<path>` 把那一版的完整 md 原文（含 front matter）快照下来。
+// 运行时不访问 GitHub API：前端读 dist/history.json 索引与 dist/history/<hash>.json。
+const MAX_VERSIONS_PER_FILE = 100;
+
+function historyKey(file) {
+  return createHash("sha1").update(file).digest("hex").slice(0, 12);
+}
+
+function gitOut(args, opts) {
+  return execFileSync("git", args, Object.assign(
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }, opts || {}
+  ));
+}
+
+function historyFiles() {
+  return walk(BLOG)
+    .filter((f) => /(^|\/)(cn|en)\.md$/.test(f))
+    .map((f) => relative(BLOG, f).split(sep).join("/"));
+}
+
+function buildHistory() {
+  // 不含时间戳：索引内容由 git 历史决定，快照需保持确定性
+  const index = { v: 1, note: "构建时由 git log --follow 生成的文章版本历史索引", files: {} };
+  const dir = join(DIST, "history");
+  mkdirSync(dir, { recursive: true });
+  let versionsTotal = 0;
+  for (const file of historyFiles()) {
+    const repoPath = "blog/" + file;
+    let lines = [];
+    try {
+      lines = gitOut(["log", "--follow", "--format=%H%x09%cI%x09%s", "--", repoPath])
+        .trim().split("\n").filter(Boolean).slice(0, MAX_VERSIONS_PER_FILE);
+    } catch (_) {
+      continue; // 非 git 仓库 / 浅克隆时静默降级，不影响构建
+    }
+    const versions = [];
+    for (const line of lines) {
+      const [sha, date, ...rest] = line.split("\t");
+      if (!sha || !/^[0-9a-f]{40}$/.test(sha)) continue;
+      let content = "";
+      try { content = gitOut(["show", sha + ":" + repoPath]); }
+      catch (_) { continue; } // 删除提交等拿不到内容的版本跳过
+      versions.push({
+        sha, short: sha.slice(0, 7), date: date || "",
+        message: rest.join("\t").slice(0, 200), content,
+      });
+    }
+    if (!versions.length) continue;
+    const name = historyKey(file) + ".json";
+    writeFileSync(join(dir, name), JSON.stringify({ v: 1, file, versions }, null, 0), "utf8");
+    index.files[file] = "/history/" + name;
+    versionsTotal += versions.length;
+  }
+  writeFileSync(join(DIST, "history.json"), JSON.stringify(index, null, 2) + "\n", "utf8");
+  return { files: Object.keys(index.files).length, versions: versionsTotal };
+}
+
 /* ---------- 主流程 ---------- */
 function main() {
   const posts = buildPosts();
@@ -449,6 +511,7 @@ function main() {
   const metas = extractMeta();
   writeDeployInfo(deployInfo());
   const mentions = buildMentions(posts);
+  const history = buildHistory();
 
   // 猜你想看：构建时算好全量距离（不含自己），前端只取前 2 个
   const matrix = computeSimilarity(posts);
@@ -477,7 +540,8 @@ function main() {
     `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`, "utf8");
   console.log(`✅ 构建完成：${posts.length} 篇文章、${metas} 份 meta.json、`
     + `${Object.keys(matrix).length} 组文章距离、`
-    + `${mentions.users} 位用户被 @ 索引（扫 ${mentions.files} 份互动数据）-> dist/`);
+    + `${mentions.users} 位用户被 @ 索引（扫 ${mentions.files} 份互动数据）、`
+    + `${history.files} 个文件的版本历史（${history.versions} 个版本快照）-> dist/`);
 }
 
 main();

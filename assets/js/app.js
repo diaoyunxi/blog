@@ -67,6 +67,18 @@
         mentionTitle: "被 @",
         mentionEmpty: "还没有人 @ 你。",
         mentionBy: "来自",
+        historyToggle: "历史版本",
+        historyLoading: "正在读取版本列表…",
+        historyEmpty: "暂无历史版本",
+        historyView: "查看此版本",
+        historySetA: "设为 A",
+        historySetB: "设为 B",
+        historyCompare: "查看改动",
+        historyPickBoth: "请先分别设为 A 与 B",
+        historyVersionAt: "该版本",
+        historyDiffTitle: "版本对比",
+        historyIdentical: "两个版本内容完全一致",
+        historyClose: "关闭",
         submitFailed: "提交失败",
         progressRunning: "运行中",
         progressDone: "已完成",
@@ -162,6 +174,18 @@
         mentionTitle: "Mentions",
         mentionEmpty: "No one has mentioned you yet.",
         mentionBy: "from",
+        historyToggle: "Revisions",
+        historyLoading: "Loading revisions…",
+        historyEmpty: "No revisions yet",
+        historyView: "View this version",
+        historySetA: "Set as A",
+        historySetB: "Set as B",
+        historyCompare: "Compare",
+        historyPickBoth: "Set A and B first",
+        historyVersionAt: "Version",
+        historyDiffTitle: "Version diff",
+        historyIdentical: "These two versions are identical",
+        historyClose: "Close",
         submitFailed: "Submit failed",
         progressRunning: "Running",
         progressDone: "Done",
@@ -822,7 +846,19 @@
           }
         });
         html += "</nav>";
+        // 标题最右侧：该文件历次变更提交的下拉框 + A/B 对比栏
+        html += '<div class="article-head__titlerow">';
         html += '<h1 class="article-head__title">' + esc(post.title) + "</h1>";
+        html += '<div class="history-box" id="history-box">';
+        html += '<button type="button" class="history-box__toggle" id="history-toggle" aria-expanded="false">'
+          + esc(L("historyToggle")) + ' <span aria-hidden="true">▾</span></button>';
+        html += '<div class="history-box__panel" id="history-panel" hidden>'
+          + '<p class="history-box__loading">' + esc(L("historyLoading")) + "</p></div>";
+        html += "</div></div>";
+        html += '<div class="history-compare" id="history-compare" hidden>';
+        html += '<span>A <b id="history-a">—</b></span><span>B <b id="history-b">—</b></span>';
+        html += '<button type="button" class="history-compare__btn" id="history-compare-btn" disabled>'
+          + esc(L("historyCompare")) + "</button></div>";
         html += '<div class="article-head__meta">';
         html += "<span>" + esc(L("postedOn")) + " " + esc(fmtDate(post.date)) + "</span>";
         html += '<span class="post-card__lang">' + (actualLang === "en" ? "EN" : "中文") + "</span>";
@@ -892,6 +928,7 @@
 
         app.innerHTML = html;
         renderGuessNext(slug);
+        initHistory(post.slug, file);
 
         var prose = document.getElementById("prose");
         prose.innerHTML = renderMarkdown(md);
@@ -924,6 +961,174 @@
       '<p style="color:var(--text-2)">' + esc(t("notFoundHint")) + "</p>" +
       '<p><a class="back-link" href="/" style="justify-content:center">' + esc(t("back")) + "</a></p>" +
       "</div>";
+  }
+
+  /* ---------- 文章版本历史：构建时静态索引 + A/B 并排对比 ---------- */
+  function openHistoryModal(title, bodyHtml) {
+    var overlay = document.getElementById("history-overlay");
+    var h = document.getElementById("history-modal-title");
+    var body = document.getElementById("history-modal-body");
+    if (!overlay || !h || !body) return;
+    h.textContent = title;
+    body.innerHTML = bodyHtml;
+    overlay.hidden = false;
+  }
+  function closeHistoryModal() {
+    var overlay = document.getElementById("history-overlay");
+    if (overlay) overlay.hidden = true;
+  }
+  (function bindHistoryModal() {
+    var overlay = document.getElementById("history-overlay");
+    var close = document.getElementById("history-modal-close");
+    if (close) close.addEventListener("click", closeHistoryModal);
+    if (overlay) overlay.addEventListener("click", function (e) {
+      if (e.target === overlay) closeHistoryModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && overlay && !overlay.hidden) closeHistoryModal();
+    });
+  })();
+
+  // 行级 LCS 对齐：返回 [{a, b, changed}]，a/b 为 null 表示另一侧缺行
+  function diffRows(aLines, bLines) {
+    var n = aLines.length, m = bLines.length;
+    var dp = [];
+    for (var i = n; i >= 0; i--) {
+      dp[i] = new Array(m + 1);
+      dp[i][m] = 0;
+      for (var j = m - 1; j >= 0; j--) {
+        dp[i][j] = i === n ? 0
+          : (aLines[i] === bLines[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]));
+      }
+    }
+    var rows = [], x = 0, y = 0;
+    while (x < n && y < m) {
+      if (aLines[x] === bLines[y]) { rows.push({ a: aLines[x], b: bLines[y], changed: false }); x++; y++; }
+      else if (dp[x + 1][y] >= dp[x][y + 1]) { rows.push({ a: aLines[x], b: null, changed: true }); x++; }
+      else { rows.push({ a: null, b: bLines[y], changed: true }); y++; }
+    }
+    while (x < n) rows.push({ a: aLines[x++], b: null, changed: true });
+    while (y < m) rows.push({ a: null, b: bLines[y++], changed: true });
+    return rows;
+  }
+
+  function renderSideBySide(va, vb) {
+    var a = String(va.content || "").replace(/\r\n/g, "\n").split("\n");
+    var b = String(vb.content || "").replace(/\r\n/g, "\n").split("\n");
+    if (a[a.length - 1] === "") a.pop();
+    if (b[b.length - 1] === "") b.pop();
+    var rows = diffRows(a, b);
+    var la = 0, lb = 0, left = "", right = "";
+    rows.forEach(function (r) {
+      if (r.a !== null) {
+        la++;
+        left += '<div class="history-diff__line' + (r.changed ? " is-del" : "") + '">'
+          + '<span class="history-diff__no">' + la + "</span><code>" + esc(r.a || " ") + "</code></div>";
+      } else {
+        left += '<div class="history-diff__line is-empty"><span class="history-diff__no"></span><code> </code></div>';
+      }
+      if (r.b !== null) {
+        lb++;
+        right += '<div class="history-diff__line' + (r.changed ? " is-add" : "") + '">'
+          + '<span class="history-diff__no">' + lb + "</span><code>" + esc(r.b || " ") + "</code></div>";
+      } else {
+        right += '<div class="history-diff__line is-empty"><span class="history-diff__no"></span><code> </code></div>';
+      }
+    });
+    var identical = rows.every(function (r) { return !r.changed; });
+    return '<p class="history-diff__hint">' + (identical ? esc(t("historyIdentical")) : "") + "</p>"
+      + '<div class="history-diff"><div class="history-diff__col">'
+      + '<h3 class="history-diff__label">A · ' + esc(va.short) + " · " + esc(String(va.date || "").slice(0, 10)) + "</h3>"
+      + '<div class="history-diff__lines">' + left + "</div></div>"
+      + '<div class="history-diff__col">'
+      + '<h3 class="history-diff__label">B · ' + esc(vb.short) + " · " + esc(String(vb.date || "").slice(0, 10)) + "</h3>"
+      + '<div class="history-diff__lines">' + right + "</div></div></div>";
+  }
+
+  function initHistory(slug, file) {
+    var box = document.getElementById("history-box");
+    var toggle = document.getElementById("history-toggle");
+    var panel = document.getElementById("history-panel");
+    var cmp = document.getElementById("history-compare");
+    var aEl = document.getElementById("history-a");
+    var bEl = document.getElementById("history-b");
+    var cmpBtn = document.getElementById("history-compare-btn");
+    if (!box || !toggle || !panel || !cmp || !cmpBtn) return;
+    var key = slug + "/" + (/(^|\/)en\.md$/.test(file || "") ? "en.md" : "cn.md");
+    var versions = [], pickA = "", pickB = "";
+
+    function bySha(sha) {
+      for (var i = 0; i < versions.length; i++) if (versions[i].sha === sha) return versions[i];
+      return null;
+    }
+    function renderPanel() {
+      if (!versions.length) {
+        panel.innerHTML = '<p class="history-box__loading">' + esc(t("historyEmpty")) + "</p>";
+        return;
+      }
+      panel.innerHTML = versions.map(function (v) {
+        var cls = "history-box__item" + (v.sha === pickA ? " is-a" : "") + (v.sha === pickB ? " is-b" : "");
+        return '<div class="' + cls + '">'
+          + '<div class="history-box__meta"><code>' + esc(v.short) + "</code>"
+          + '<time>' + esc(String(v.date || "").slice(0, 10)) + "</time></div>"
+          + '<div class="history-box__msg">' + esc(v.message || "") + "</div>"
+          + '<div class="history-box__acts">'
+          + '<button type="button" data-act="view" data-sha="' + esc(v.sha) + '">' + esc(t("historyView")) + "</button>"
+          + '<button type="button" data-act="a" data-sha="' + esc(v.sha) + '">' + esc(t("historySetA")) + "</button>"
+          + '<button type="button" data-act="b" data-sha="' + esc(v.sha) + '">' + esc(t("historySetB")) + "</button>"
+          + "</div></div>";
+      }).join("");
+    }
+    function syncCompare() {
+      cmp.hidden = !pickA && !pickB;
+      if (aEl) aEl.textContent = pickA ? pickA.slice(0, 7) : "—";
+      if (bEl) bEl.textContent = pickB ? pickB.slice(0, 7) : "—";
+      cmpBtn.disabled = !(pickA && pickB);
+      cmpBtn.title = cmpBtn.disabled ? t("historyPickBoth") : t("historyCompare");
+    }
+
+    toggle.addEventListener("click", function () {
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+    panel.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest("button[data-act]") : null;
+      if (!btn) return;
+      var v = bySha(btn.getAttribute("data-sha"));
+      if (!v) return;
+      var act = btn.getAttribute("data-act");
+      if (act === "view") {
+        openHistoryModal(t("historyVersionAt") + " " + v.short + " · " + String(v.date || "").slice(0, 10),
+          '<article class="prose">' + renderMarkdown(v.content || "") + "</article>");
+        return;
+      }
+      if (act === "a") pickA = v.sha;
+      if (act === "b") pickB = v.sha;
+      renderPanel();
+      syncCompare();
+    });
+    cmpBtn.addEventListener("click", function () {
+      var va = bySha(pickA), vb = bySha(pickB);
+      if (!va || !vb) return;
+      openHistoryModal(t("historyDiffTitle") + " " + va.short + " → " + vb.short, renderSideBySide(va, vb));
+    });
+
+    // 静态索引：dist/history.json → 该文件的版本快照（构建时由 git log --follow 生成）
+    fetch("/history.json?t=" + Date.now())
+      .then(function (r) { return r.ok ? r.json() : { files: {} }; })
+      .then(function (idx) {
+        var url = (idx && idx.files && idx.files[key]) || "";
+        if (!url) { renderPanel(); return null; }
+        return fetch(url + "?t=" + Date.now())
+          .then(function (r) { return r.ok ? r.json() : { versions: [] }; })
+          .then(function (d) {
+            versions = (d && Array.isArray(d.versions) ? d.versions : []).filter(function (v) {
+              return v && typeof v.sha === "string" && typeof v.content === "string";
+            });
+            renderPanel();
+          });
+      })
+      .catch(function () { renderPanel(); });
   }
 
   /* ---------- 互动与投稿（需求④⑤⑥） ---------- */

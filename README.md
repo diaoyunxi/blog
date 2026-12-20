@@ -281,6 +281,17 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 
 回归用例见 `test_mentions.mjs`，完整口径见 [doc/16-互动与投稿.md](doc/16-互动与投稿.md)。
 
+## 文章版本历史（标题右侧下拉）
+
+标题最右侧的「历史版本」下拉列出**当前语言文件**所有有变更的提交，点击可看那一版
+渲染后的文章；把两个提交分别设为 A / B 后，对比栏的「查看改动」弹出**并排双栏** md 原文对比
+（行级 LCS 对齐、增删行高亮）。
+
+数据由**构建时静态索引**提供，运行时零 GitHub API：`deploy-worker.yml` 的 checkout 设
+`fetch-depth: 0`，`build.mjs` 用 `git log --follow` 与 `git show` 生成 `dist/history.json`
+索引与 `dist/history/<hash>.json` 版本快照（每文件最多 100 个版本）。
+详见 [doc/21-文章版本历史.md](doc/21-文章版本历史.md)。
+
 ## 进度条与部署闭环（需求⑦）
 
 右下角浮动图标在点赞 / 评论 / 请求新文章提交成功后自动出现，点击展开显示
@@ -499,6 +510,8 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── 浏览器直连 api.github.com → gh-api.js：登录校验 / 互动 / 投稿 / Actions 轮询
  ├── GET /deploy.json         → 构建写入的部署版本（sha / 时间 / run_id），CI 据此验证线上产物
  ├── GET /mentions.json       → 构建时生成的被 @ 全局索引，/me 按 login 过滤
+ ├── GET /history.json        → 构建时生成的文章版本历史索引（标题右侧下拉）
+ ├── GET /history/<hash>.json → 某文件历次提交的 md 原文快照（A/B 并排对比）
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX
@@ -514,7 +527,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
   双 `~~` 仍交回内置 del 规则保留删除线能力；回归用例见 `test_markdown_tilde.mjs`。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`，不再写 200 rewrite）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
-- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论（支持 @ 与 @blog.bot 修订）、请求新文章、部署进度条、个人页「被 @」、猜你想看、单语文章机器翻译。
+- **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论（支持 @ 与 @blog.bot 修订）、请求新文章、部署进度条、个人页「被 @」、猜你想看、单语文章机器翻译、标题右侧版本历史与 A/B 并排对比。
 
 ### 构建
 

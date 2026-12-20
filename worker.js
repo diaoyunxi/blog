@@ -397,6 +397,9 @@ async function handleProgress(request, env) {
 function cacheFor(pathname) {
   // 构建产物：/deploy.json 供 CI 验证部署，/mentions.json 供 /me 看被 @，都必须读最新
   if (pathname === "/deploy.json" || pathname === "/mentions.json") return "no-store";
+  // 版本历史索引与快照随部署更新，需可重新验证
+  if (pathname === "/history.json" || pathname.startsWith("/history/"))
+    return "public, max-age=0, must-revalidate";
   if (pathname === "/" || pathname === "/index.html") return "no-cache";
   // 前端代码每次部署都可能变：URL 已带 ?v=<短哈希>，但仍要求可重新验证，
   // 避免老用户被 immutable 缓存钉死在旧版 app.js（会出现「没配 OAuth 就看不到 PAT 登录」）。

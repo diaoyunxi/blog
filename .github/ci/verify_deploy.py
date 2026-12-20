@@ -15,7 +15,7 @@ def load_json(path):
         return json.load(f)
 
 
-def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js, mentions_json):
+def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js, mentions_json, history_json):
     short = sha[:7]
     d = load_json(deploy_json)
     assert d.get("sha") == sha, f"线上 deploy.json sha={d.get('sha')}，期望 {sha}"
@@ -66,6 +66,12 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js, mention
         "线上 gh-api.js 缺上游作者本人直写修复"
     assert "interactionDirect" in js, \
         "线上 app.js 缺上游作者本人直写文案"
+    # 标题右侧版本历史下拉 + A/B 并排对比必须已上线
+    assert "initHistory" in js and "diffRows" in js and "history-compare" in js, \
+        "线上 app.js 缺文章版本历史下拉与对比逻辑"
+    h = load_json(history_json)
+    assert h.get("v") == 1 and isinstance(h.get("files"), dict), \
+        "线上 history.json 不是构建时生成的版本历史索引"
 
     a = load_json(auth_config)
     assert a.get("pat_enabled") is True, "线上 /api/auth-config 未启用 PAT 登录"
@@ -86,10 +92,11 @@ def main():
     p.add_argument("--app-js", required=True)
     p.add_argument("--gh-api-js", required=True)
     p.add_argument("--mentions-json", required=True)
+    p.add_argument("--history-json", required=True)
     a = p.parse_args()
     try:
         return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js,
-                      a.gh_api_js, a.mentions_json)
+                      a.gh_api_js, a.mentions_json, a.history_json)
     except (AssertionError, OSError, ValueError, KeyError) as e:
         # 由 workflow 在重试耗尽后统一发 ::error::，避免传播延迟期间的多次误报
         print(f"CI 验证部署未通过：{e}")

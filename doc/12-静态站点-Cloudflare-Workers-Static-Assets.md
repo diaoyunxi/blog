@@ -28,6 +28,8 @@
  ├── GET /posts.json          → build.mjs 生成的文章索引（每篇含 similar 前 2 个 slug）
  ├── GET /similarity.json     → build.mjs 生成的标签距离矩阵（构建时算好，不含自己）
  ├── GET /mentions.json       → build.mjs 扫全站互动数据生成的被 @ 全局索引（/me 按 login 过滤）
+ ├── GET /history.json        → build.mjs 生成的文章版本历史索引（见 21-文章版本历史.md）
+ ├── GET /history/<hash>.json → 某文件历次提交的 md 原文快照
  ├── GET /blog/<分类>/<主题>/cn.md → 原始 Markdown（运行时按需拉取）
  ├── GET /blog/<slug>/interactions.json → 该文章的点赞 / 评论数据
  ├── GET /blog/<slug>/meta.json → 该文章的元数据（优化③，构建生成）
@@ -65,11 +67,12 @@ npm run build     # = node build.mjs
 ```
 
 `build.mjs` 会：扫描 `blog/` 下的 `cn.md` / `en.md` → 解析 front matter → 生成
-`dist/posts.json`（文章索引，站点据此渲染列表与树形导航，含 `meta` / `similar` 字段）、`dist/similarity.json`、`dist/mentions.json`、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
+`dist/posts.json`（文章索引，站点据此渲染列表与树形导航，含 `meta` / `similar` 字段）、`dist/similarity.json`、`dist/mentions.json`、`dist/history.json` 与 `dist/history/`、`dist/rss.xml`、`dist/sitemap.xml`、`dist/robots.txt`
 → 拷贝 `index.html` / `assets/` / `blog/`（含各文章 `interactions.json`）/ `interactions/`（用户归档）/ `_headers` / `_redirects` 到 `dist/`
 → `extractMeta()` 把每篇 front matter 抽成 `dist/blog/<slug>/meta.json`，dist 内 md 覆写为纯正文（优化③，见 18-数据结构与性能.md）
 → `computeSimilarity()` 用 front matter 的 `tags` 算每篇与其它各篇的 Jaccard 距离，写入 `dist/similarity.json`（猜你想看，见 19-猜你想看.md）
 → `buildMentions()` 扫 `interactions.json` 的 `comment.mentions`（历史评论回退解析 `text`），写入 `dist/mentions.json`（评论区 @，见 16-互动与投稿.md）
+→ `buildHistory()` 由 `git log --follow` + `git show` 生成 `dist/history.json` 与 `dist/history/*.json`（需 checkout `fetch-depth: 0`，见 21-文章版本历史.md）
 → `deployInfo()` 用 CI 显式传入的 `DEPLOY_SHA`（= `github.sha`）写 `dist/deploy.json`，并把页脚最底部占位的「部署提交 dev」注入为本次提交的短哈希与部署时间（完整 sha 放 `title`）
 → `versionAssets()` 给 `index.html` / `404.html` 中本站 CSS/JS 引用加 `?v=<短哈希>`：
   `/assets/*` 是 `immutable`，URL 不带版本会让老用户一直用旧缓存的 `app.js`，

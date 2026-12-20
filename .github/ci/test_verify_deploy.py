@@ -82,7 +82,8 @@ def main():
                 '--auth-config', str(auth),
                 '--app-js', app_js,
                 '--gh-api-js', gh_api_js,
-                '--mentions-json', str(work / 'dist/mentions.json')]
+                '--mentions-json', str(work / 'dist/mentions.json'),
+                '--history-json', str(work / 'dist/history.json')]
         r = run(base)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'CI 验证部署' in r.stdout
@@ -213,6 +214,15 @@ def main():
         r = run(cmd)
         assert r.returncode == 1 and '本人直写文案' in r.stdout
         print('PASS 线上 app.js 缺上游作者本人直写文案 → 验证失败')
+
+        # 线上缺版本历史索引必须被挡下
+        bad_history = work / 'bad-history.json'
+        bad_history.write_text(json.dumps({'v': 0, 'files': []}), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(work / 'dist/history.json'))] = str(bad_history)
+        r = run(cmd)
+        assert r.returncode == 1 and '版本历史索引' in r.stdout
+        print('PASS 线上缺版本历史索引 → 验证失败')
 
         # run_id 等附加信息为空（npm 子进程未继承 runner 变量）不应阻断验证
         auth.write_text(json.dumps({'pat_enabled': True}), encoding='utf-8')
