@@ -478,6 +478,11 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
 - **全外链**：HTML 通过 `<link>` / `<script src>` 引用 `assets/` 下的样式与脚本，无内联样式表；
   渲染依赖走 CDN（marked / DOMPurify / highlight.js / KaTeX）。
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
+- **Markdown 渲染口径**：`marked@12` 的 GFM 删除线规则是 `/^(~~?).../`，**单个 `~` 也会开启 `<del>`**
+  且可跨行。AI 写作用 `~4.5GB` 表示「约」，成对的单 `~` 会把中间一大段文字渲染成被横线划掉，
+  并非作者本意（今天那篇《本地小模型各任务能力评估》即因此出现 3 处误划）。
+  `app.js` 的 `ensureStrictTilde()` 用 marked 扩展 tokenizer 把单 `~` 当普通字符，
+  双 `~~` 仍交回内置 del 规则保留删除线能力；回归用例见 `test_markdown_tilde.mjs`。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由 `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`，不再写 200 rewrite）；
   链接走 History API，中键/新标签页打开等原生行为不受影响。文章 URL 对搜索引擎与 RSS 订阅者可见。
 - **交互**：站内搜索、分类筛选、文章目录（TOC）、代码一键复制、阅读进度、上下篇导航、明暗主题、中英切换、GitHub 登入（OAuth / PAT 二选一）、首次访问隐私确认弹窗、点赞、评论、请求新文章、部署进度条、个人页、猜你想看、单语文章机器翻译。

@@ -48,6 +48,8 @@
 
 - **全外链**：HTML 通过 `<link>` / `<script src>` 引用 `assets/` 下的样式与脚本，无内联样式表；
   渲染依赖走 CDN（marked / DOMPurify / highlight.js / KaTeX）。
+  `app.js` 的 `ensureStrictTilde()` 禁用 marked 12 的单波浪线删除线（单 `~` 表示「约」，
+  否则成对 `~` 会把大段文字误划掉），双 `~~` 删除线仍可用，见 README「Markdown 渲染口径」。
 - **样式分离**：`assets/css/base.css` 管整页与组件，`assets/css/markdown.css` 专管 Markdown 正文排版。
 - **路由**：真实路径（`/`、`/post/<中文分类>/<中文主题>/`），由
   `[assets].not_found_handling = "single-page-application"` 做 SPA 回退（`_redirects` 只保留 `/feed → /rss.xml`）；

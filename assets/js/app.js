@@ -289,6 +289,27 @@
   }
 
   /* ---------- Markdown 渲染 ---------- */
+  // marked@12 的 GFM 删除线正则是 /^(~~?).../，单个 ~ 也会开启 <del>，且 [\s\S]*? 可跨行。
+  // AI 生成的文章常用 "~4.5GB" 表示「约」，成对的单 ~ 会把中间一大段文字划掉
+  // （看起来像被一条横线划掉），并非作者本意。用扩展 tokenizer 把单 ~ 当普通字符，
+  // 双 ~~ 仍交回内置 del 规则，保留删除线能力。
+  var strictTildeInstalled = false;
+  function ensureStrictTilde() {
+    if (strictTildeInstalled || !window.marked || !window.marked.use) return;
+    strictTildeInstalled = true;
+    window.marked.use({
+      extensions: [{
+        name: "strictTilde",
+        level: "inline",
+        start: function (src) { return src.indexOf("~"); },
+        tokenizer: function (src) {
+          if (src.slice(0, 2) === "~~") return; // 双波浪线：交回内置 del 规则
+          if (src.charAt(0) === "~") return { type: "text", raw: "~", text: "~" };
+        },
+      }],
+    });
+  }
+
   function stripFrontMatter(md) {
     if (!md.startsWith("---")) return md;
     var end = md.indexOf("\n---", 3);
@@ -301,6 +322,7 @@
     var html;
     if (window.marked) {
       marked.setOptions({ gfm: true, breaks: false });
+      ensureStrictTilde();
       html = marked.parse(body);
     } else {
       html = "<p>" + esc(body).replace(/\n{2,}/g, "</p><p>") + "</p>";
