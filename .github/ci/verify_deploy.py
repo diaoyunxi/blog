@@ -43,7 +43,8 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js):
         "线上 app.js 未接入浏览器端 GitHub API 层"
     # 进度条必须按「线上产物生效」判定，旧版按时间窗判定会出现「刚提交就显示完成」
     for name in ("PROGRESS_BASE_SHA_KEY", "PROGRESS_EXPECT_KEY",
-                 "BlogGh.liveDeploy", "BlogGh.liveInteraction", "BlogGh.progressDecision"):
+                 "BlogGh.liveDeploy", "BlogGh.liveInteraction", "BlogGh.progressDecision",
+                 'ci: "unknown"'):
         assert name in js, "线上 app.js 仍是旧版进度条（缺 " + name + "）"
     g = pathlib.Path(gh_api_js).read_text(encoding="utf-8")
     assert "https://api.github.com" in g and "BlogGh" in g, "线上 gh-api.js 不是浏览器端 GitHub API 层"

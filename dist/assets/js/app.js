@@ -1185,29 +1185,41 @@
     try { expect = JSON.parse(readProgress(PROGRESS_EXPECT_KEY) || "null"); } catch (e) {}
     progressLoading = true;
 
+    // 权威判据是线上产物（deploy.json sha + 本次互动记录）；Actions runs 查询只是
+    // 可选的展示增强，失败/无匹配时降级为 unknown，绝不阻塞进度条完成。
     Promise.all([
-      window.BlogGh.ciStatus(sinceMs, baseSha),
+      window.BlogGh.ciStatus(sinceMs, baseSha)
+        .catch(function () { return { ci: "unknown", run: null }; }),
       window.BlogGh.liveDeploy(),
     ]).then(async function (arr) {
-      var ci = arr[0].ci;
+      var ciInfo = arr[0];
+      var ci = ciInfo.ci;
       var live = arr[1];
-      // Cloudflare deployments 详情仅用于展示；CI 成功后才查，凭据仍在 Worker 内
+      // Cloudflare deployments 详情仅用于展示；凭据仍在 Worker 内，失败不影响判定
+      // ci 参数在这里仅用于告诉 Worker「是否值得查 CF deployments 作展示 detail」；
+      // 线上新部署已上线时才查，Actions 查询不可用时也能正常展示。
       var dep = await fetch("/api/progress?since=" + encodeURIComponent(since)
-          + "&ci=" + encodeURIComponent(ci), { credentials: "same-origin" })
+          + "&ci=" + encodeURIComponent(live.ok && live.sha && live.sha !== baseSha ? "done" : "pending"),
+          { credentials: "same-origin" })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .catch(function () { return {}; }) || {};
-      // 部署阶段：CI 成功后，线上 deploy.json 的 sha 必须相对基线变化，且与本次 run 的 sha 一致
-      var targetSha = (arr[0].run && arr[0].run.sha) ? arr[0].run.sha : "";
-      var deployStatus = "pending";
-      if (ci === "done") {
-        deployStatus = (live.ok && live.sha && live.sha !== baseSha
-          && (!targetSha || live.sha === targetSha)) ? "done" : "running";
+      // 部署阶段：线上 deploy.json 的 sha 相对基线变化即为新部署上线，
+      // 不再要求与 Actions run 的 head_sha 一致（避免依赖那个不稳定的查询）
+      // baseSha 为空（发起时 liveDeploy 失败 / 旧会话残留）：以当前线上 sha 补基线，
+      // 本轮视为「刚开始等待」，避免把任何已有部署误判成本次完成。
+      var sawNewDeploy = false;
+      if (!baseSha && live.ok && live.sha) {
+        writeProgress(PROGRESS_BASE_SHA_KEY, live.sha);
+        baseSha = live.sha;
       }
-      // 最终判据：本次改动是否已真的上线
+      if (live.ok && live.sha && baseSha && live.sha !== baseSha) sawNewDeploy = true;
+      var deployStatus = sawNewDeploy ? "done" : "pending";
+      // 最终判据：本次改动是否真的出现在站点产物里
       var liveOk = false;
       if (expect && expect.type === "interaction") {
-        liveOk = await window.BlogGh.liveInteraction(expect.slug, expect.kind, expect.at);
-      } else if (live.ok && live.sha && live.sha !== baseSha) {
+        liveOk = await window.BlogGh.liveInteraction(expect.slug, expect.kind, expect.at)
+          .catch(function () { return false; });
+      } else if (deployStatus === "done") {
         // 新文章（Issue → Agent → 新构建）：至少要有一次新的构建真正上线
         liveOk = true;
       }
@@ -1217,8 +1229,8 @@
       });
       renderProgress({
         status: dec.status, stages: dec.stages,
-        deploy: dep.deploy || null, run: arr[0].run, timed_out: timedOut,
-        waiting_live: ci === "done" && deployStatus === "done" && !liveOk,
+        deploy: dep.deploy || null, run: ciInfo.run, timed_out: timedOut,
+        waiting_live: deployStatus === "done" && !liveOk,
       });
       if (dec.status === "done") {
         clearProgressStorage();

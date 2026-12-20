@@ -333,39 +333,55 @@
 
   // 读线上实际生效的部署版本。deploy.json 是 no-store，带 ?t= 再加 no-store 破缓存。
   async function liveDeploy() {
-    var r = await fetch("/deploy.json?t=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) return { ok: false, sha: "", short: "" };
-    var d = await r.json().catch(function () { return {}; });
-    return { ok: true, sha: typeof d.sha === "string" ? d.sha : "", short: d.short || "", time: d.time || "" };
+    try {
+      var r = await fetch("/deploy.json?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return { ok: false, sha: "", short: "" };
+      var d = await r.json().catch(function () { return {}; });
+      return { ok: true, sha: typeof d.sha === "string" ? d.sha : "", short: d.short || "", time: d.time || "" };
+    } catch (e) {
+      return { ok: false, sha: "", short: "" };
+    }
   }
 
   // 进度条「准」的最终判据：本次互动记录是否真的出现在站点产物里。
   // 只看 CI run / Cloudflare deployments 会被别人的部署或上一次部署误判为完成。
   async function liveInteraction(slug, kind, at) {
     if (!slug || !at) return false;
-    var path = "/blog/" + slug.split("/").map(encodeURIComponent).join("/")
-      + "/interactions.json?t=" + Date.now();
-    var r = await fetch(path, { cache: "no-store" });
-    if (!r.ok) return false;
-    var d = await r.json().catch(function () { return null; });
-    var arr = d && Array.isArray(d[kind]) ? d[kind] : [];
-    return arr.some(function (x) { return x && x.at === at; });
+    try {
+      var path = "/blog/" + slug.split("/").map(encodeURIComponent).join("/")
+        + "/interactions.json?t=" + Date.now();
+      var r = await fetch(path, { cache: "no-store" });
+      if (!r.ok) return false;
+      var d = await r.json().catch(function () { return null; });
+      var arr = d && Array.isArray(d[kind]) ? d[kind] : [];
+      return arr.some(function (x) { return x && x.at === at; });
+    } catch (e) {
+      return false;
+    }
   }
 
-  // 纯决策函数（可单测）：只有 CI 成功 + 新部署上线 + 本次改动在站点可见，才算完成
+  // 纯决策函数（可单测）：以「线上产物是否真的生效」为权威判据。
+  // ci 只是可选的展示增强信号（来自 Actions runs API）：该 API 可能因 PAT 权限、
+  // 分页（per_page=20 被其它 workflow 占满）、或时间窗内无匹配 run 而查不到，
+  // 绝不能因此把进度条钉死在「CI 未完成」——部署上线本身就意味着 CI 已成功。
   function progressDecision(o) {
-    var ci = o && o.ci ? o.ci : "pending";
-    var deploy = o && o.deployStatus ? o.deployStatus : "pending";
-    var timedOut = !!(o && o.timedOut);
+    o = o || {};
+    var ci = o.ci || "unknown";
+    var deploy = o.deployStatus || "pending";
+    var timedOut = !!o.timedOut;
+    var live = !!o.live;
     var status = "running";
     if (ci === "failed") status = "failed";
-    else if (ci === "done" && deploy === "done" && o && o.live) status = "done";
+    else if (deploy === "done" && live) status = "done";
     if (timedOut && status !== "done") status = "failed";
+    // CI 阶段显示：部署已上线即视为 CI 完成；否则有信号用信号，没有就显示运行中
+    var ciStage = deploy === "done" ? "done"
+      : (ci === "unknown" || ci === "pending" ? "running" : ci);
     return {
       status: status,
       stages: [
         { key: "github_api", status: "done" },
-        { key: "ci", status: ci },
+        { key: "ci", status: ciStage },
         { key: "deploy", status: deploy },
         { key: "refresh", status: status === "done" ? "running" : "pending" },
       ],

@@ -261,21 +261,23 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 会把**上一次部署或别人触发的部署**当成本次，刚提交就显示完成并刷新，但互动数据其实还没合并。
 现在以**线上产物是否真的生效**为准：
 
-- 发起时读线上 `/deploy.json` 的 `sha` 作为基线，存 `sessionStorage`；
-  `BlogGh.ciStatus()` 排除 `head_sha === 基线` 的旧 run，只认此后的新部署 run。
-- 部署阶段要求线上 `/deploy.json` 的 sha 相对基线变化、且与本次 CI run 的 `head_sha` 一致；
+- 发起时读线上 `/deploy.json` 的 `sha` 作为基线，存 `sessionStorage`。
+- 部署阶段只看线上 `/deploy.json` 的 sha 相对基线是否变化；
   Worker 的 `/api/progress` 只查 Cloudflare deployments 作**展示 detail**，不再作为完成判据。
+- **`BlogGh.ciStatus()`（查 Actions runs）只是可选的展示增强**：该端点可能因 PAT 权限、
+  `per_page=20` 被其它 workflow 占满、或时间窗内无匹配 run 而查不到，
+  失败/无匹配一律降级为 `unknown`，绝不阻塞完成判定；部署上线本身就意味着 CI 已成功。
 - 最终判据：点赞/评论由 `BlogGh.liveInteraction()` 核对本次 `at` 记录是否出现在
   `/blog/<slug>/interactions.json` 里；请求新文章则要求至少有一次新构建上线。
   只有 `BlogGh.progressDecision()` 判定 done 才刷新，否则继续轮询并显示「等待本次内容生效」。
 
-前端每 5 秒走一次「浏览器判 CI → Worker 查 CF detail → 线上产物核对」组合，
+前端每 5 秒走一次「线上产物核对 +（可选）浏览器判 CI + Worker 查 CF detail」组合，
 完成后自动刷新，刷新前把滚动位置写进 `#pos=<y>`，加载后 `restoreScrollFromHash()` 回到原位置并抹掉 hash。
 15 分钟超时或失败会停下并提供「立即刷新」。
 
 **优化②（sha 对比替代 Cloudflare 轮询）按要求不实现**；Worker 侧 Cloudflare 凭据只影响
-detail 展示，不影响是否刷新。回归用例见 `test_progress.mjs`，完整口径见
-[doc/17-进度条与部署闭环.md](doc/17-进度条与部署闭环.md)。
+detail 展示，不影响是否刷新。回归用例见 `test_progress.mjs`（含「Actions API 403 / 无匹配 run 但部署已完成」的报障场景），
+完整口径见 [doc/17-进度条与部署闭环.md](doc/17-进度条与部署闭环.md)。
 
 ## 数据结构与性能（优化①③）
 
