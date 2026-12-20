@@ -449,6 +449,56 @@ function buildMentions(posts) {
 // 再用 `git show <sha>:<path>` 把那一版的完整 md 原文（含 front matter）快照下来。
 // 运行时不访问 GitHub API：前端读 dist/history.json 索引与 dist/history/<hash>.json。
 const MAX_VERSIONS_PER_FILE = 1000;
+// 部署可能走 Cloudflare Workers Builds（Git 集成），其 checkout 是 --depth 1 浅克隆，
+// git log 只能看到 1 个提交，版本历史下拉就会「只显示一个版本」。
+// 浅克隆时改由 GitHub REST API 取提交列表、raw.githubusercontent.com 取各版原文补全。
+const REPO = (process.env.GITHUB_REPOSITORY || process.env.DEPLOY_REPOSITORY || "diaoyunxi/blog").trim();
+const RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/";
+
+function httpGet(url, asJson) {
+  // 同步取自 GitHub：优先用 Actions 的 GITHUB_TOKEN 提配额，无 token 时匿名（公开仓库可读）
+  const token = (process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "").trim();
+  const args = ["-fsSL", "--max-time", "25", "-H", "Accept: application/vnd.github+json"];
+  if (token) args.push("-H", "Authorization: Bearer " + token);
+  args.push(url);
+  const out = execFileSync("curl", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  return asJson ? JSON.parse(out) : out;
+}
+
+function isShallowClone() {
+  try { return gitOut(["rev-parse", "--is-shallow-repository"]).trim() === "true"; }
+  catch (_) { return true; }
+}
+
+// 浅克隆优先就地补全历史：Workers Builds 的 remote 带临时 token，
+// 一次 fetch --unshallow 即可拿到全历史，之后完全复用 git log/show 路径，零 API 请求。
+function tryUnshallow() {
+  if (!isShallowClone()) return true;
+  try { gitOut(["fetch", "--unshallow", "-q", "origin"]); }
+  catch (_) { /* 平台不允许 fetch 时回退到 REST + raw 补全 */ }
+  return !isShallowClone();
+}
+
+// 用 REST 取「该文件所有有变更的提交」（比 git log --follow 更不依赖 clone 深度）
+function apiCommits(repoPath) {
+  const url = "https://api.github.com/repos/" + REPO + "/commits?path="
+    + encodeURIComponent(repoPath) + "&per_page=100";
+  const list = httpGet(url, true);
+  return (Array.isArray(list) ? list : [])
+    .filter((c) => c && /^[0-9a-f]{40}$/.test(c.sha || ""))
+    .slice(0, MAX_VERSIONS_PER_FILE)
+    .map((c) => ({
+      sha: c.sha,
+      date: (c.commit && c.committer && c.commit.committer.date) || "",
+      message: String((c.commit && c.commit.message) || "").split("\n")[0].slice(0, 200),
+    }));
+}
+
+// raw CDN 无 API 配额限制，直接拿该提交的文件原文
+function rawAt(sha, repoPath) {
+  const parts = repoPath.split("/").map(encodeURIComponent).join("/");
+  return httpGet(RAW_BASE + sha + "/" + parts, false);
+}
 
 function historyKey(file) {
   return createHash("sha1").update(file).digest("hex").slice(0, 12);
@@ -477,18 +527,29 @@ function buildHistory() {
   };
   const dir = join(DIST, "history");
   mkdirSync(dir, { recursive: true });
+  const unshallowOk = tryUnshallow();
   for (const file of historyFiles()) {
     const repoPath = "blog/" + file;
+    const shallow = isShallowClone();
     let lines = [];
     try {
-      // --full-history 把合并提交也纳入；--follow 跟随重命名；--reverse 交给前端保持最新在前
+      // --full-history 把合并提交也纳入；--follow 跟随重命名；最新在前
       lines = gitOut(["log", "--follow", "--full-history", "--format=%H%x09%cI%x09%s", "--", repoPath])
         .trim().split("\n").filter(Boolean);
     } catch (e) {
-      // 非 git 仓库 / 浅克隆等：明确记 warning，CI 验证部署会据此失败，不再静默变空
       index.warnings.push("无法读取 " + repoPath + " 的 git 历史：" + String(e.message || e).slice(0, 160));
-      continue;
     }
+    // 仍为浅克隆（unshallow 失败）：git 历史必然不全，用 REST 列表替换
+    let apiList = null;
+    if (shallow && !unshallowOk) {
+      try {
+        apiList = apiCommits(repoPath);
+        lines = apiList.map((c) => [c.sha, c.date, c.message].join("\t"));
+      } catch (e) {
+        index.warnings.push(repoPath + " 浅克隆且 REST 补全失败：" + String(e.message || e).slice(0, 160));
+      }
+    }
+    if (!lines.length && !apiList) continue;
     if (lines.length > MAX_VERSIONS_PER_FILE) {
       index.warnings.push(repoPath + " 历史超过 " + MAX_VERSIONS_PER_FILE + " 条，已截断");
       lines = lines.slice(0, MAX_VERSIONS_PER_FILE);
@@ -498,10 +559,12 @@ function buildHistory() {
       const [sha, date, ...rest] = line.split("\t");
       if (!sha || !/^[0-9a-f]{40}$/.test(sha)) continue;
       let content = "";
-      try { content = gitOut(["show", sha + ":" + repoPath]); }
-      catch (_) {
-        // 删除提交 / 重命名前旧路径等拿不到内容的版本无内容可展示，跳过
-        continue;
+      if (apiList) {
+        try { content = rawAt(sha, repoPath); }
+        catch (_) { continue; } // 该提交不存在此路径（删除/重命名前）时跳过
+      } else {
+        try { content = gitOut(["show", sha + ":" + repoPath]); }
+        catch (_) { continue; } // 删除提交 / 重命名前旧路径等无内容可展示
       }
       versions.push({
         sha, short: sha.slice(0, 7), date: date || "",

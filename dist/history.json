@@ -11,6 +11,7 @@
     "人工智能/生成式模型/文生图扩散原理/cn.md": "/history/645053c09150.json",
     "人工智能/生成式模型/文生图扩散原理/en.md": "/history/87dffb0a9ad4.json",
     "人工智能/生成式模型/文生图扩散原理/文本扩散生成/cn.md": "/history/f1e76ccd4083.json",
+    "人工智能/生成式模型/本地小模型各任务能力评估/MoE文本模型CPU推理占用Swap与按需加载权重对比/cn.md": "/history/27c408179902.json",
     "人工智能/生成式模型/本地小模型各任务能力评估/cn.md": "/history/fa2701c4faf0.json",
     "前端/博客装饰/看板娘组件/cn.md": "/history/8419660b5a7b.json",
     "前端/浏览器机制/scrollRestoration与历史返回/cn.md": "/history/4453fd9de6af.json",
@@ -24,6 +25,6 @@
     "系统工具/音频处理/audio.cpp跑SVC模型/cn.md": "/history/8a0bfcdd509c.json"
   },
   "warnings": [],
-  "versions_total": 23,
-  "files_count": 20
+  "versions_total": 42,
+  "files_count": 21
 }

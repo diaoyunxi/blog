@@ -293,6 +293,9 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 `dist/history.json` 索引与 `dist/history/<hash>.json` 版本快照（每文件最多 1000 个版本）。
 索引带 `warnings` / `files_count` / `versions_total`，git 读取失败会告警而非静默变空，
 CI 验证部署还会逐文件比对线上版本列表与真实 git 历史，避免「历史查看不全」。
+因 Agent 提交由 Cloudflare Workers Builds（浅克隆）部署，`buildHistory()` 会先
+`git fetch --unshallow` 自动补全历史，失败再回退 GitHub REST + raw CDN，
+保证两条部署链路产出的版本列表一致。
 详见 [doc/21-文章版本历史.md](doc/21-文章版本历史.md)。
 
 ## 进度条与部署闭环（需求⑦）
