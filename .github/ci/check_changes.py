@@ -211,7 +211,10 @@ def api_oldest_commit(path: str) -> dict | None:
     """api 模式：取最旧一次触及该文件的提交。"""
     quoted = urllib.parse.quote(path)
     last: list | None = None
-    for page in range(1, 6):
+    # 固定翻 5 页会把第 500 条提交当成「文件创建提交」：单文件历史一旦超过
+    # 500 次，就可能把后来的修改者误判为创建者，据此放行/拒绝归属都是错的。
+    # 一直翻到不足一整页（历史尽头），保留 100 页硬上限防异常响应造成死循环。
+    for page in range(1, 101):
         try:
             items = api(f"/repos/{REPO}/commits?path={quoted}&per_page=100&page={page}")
         except Exception as exc:  # noqa: BLE001
