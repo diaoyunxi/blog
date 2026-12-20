@@ -33,13 +33,13 @@
 
   function clearToken() { tokenCache = ""; }
 
-  // /api/token 由 Worker 从 HttpOnly cookie 读出并回传（纯读 cookie，零出站）
+  // 直接读浏览器 cookie 中的登录态 key（零网络请求）
   async function token() {
     if (tokenCache) return tokenCache;
-    var r = await fetch("/api/token", { credentials: "same-origin" });
-    var d = await r.json().catch(function () { return {}; });
-    if (!r.ok || !d.ok || !d.token) throw new Error(d.error || "请先使用 GitHub 登入");
-    tokenCache = d.token;
+    var t = (typeof window !== "undefined" && window.BlogSession)
+      ? window.BlogSession.token() : "";
+    if (!t) throw new Error("请先使用 GitHub 登入");
+    tokenCache = t;
     return tokenCache;
   }
 
@@ -423,7 +423,8 @@
       var r = await fetch("/deploy.json?t=" + Date.now(), { cache: "no-store" });
       if (!r.ok) return { ok: false, sha: "", short: "" };
       var d = await r.json().catch(function () { return {}; });
-      return { ok: true, sha: typeof d.sha === "string" ? d.sha : "", short: d.short || "", time: d.time || "" };
+      return { ok: true, sha: typeof d.sha === "string" ? d.sha : "", short: d.short || "",
+               time: d.deployed_at || d.time || "" };
     } catch (e) {
       return { ok: false, sha: "", short: "" };
     }

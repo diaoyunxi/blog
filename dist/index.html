@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>diaoyunxi · 博客</title>
   <meta name="description" content="由 Issue 驱动的 AI 双语博客，涵盖人工智能、工程实践与技术随笔。" />
-  <link rel="icon" href="/assets/img/favicon.svg?v=95a7882" type="image/svg+xml" />
+  <link rel="icon" href="/assets/img/favicon.svg?v=2d90805" type="image/svg+xml" />
 
   <!-- 字体（外链） -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,8 +13,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- 站点样式（外链） -->
-  <link rel="stylesheet" href="/assets/css/base.css?v=95a7882" />
-  <link rel="stylesheet" href="/assets/css/markdown.css?v=95a7882" />
+  <link rel="stylesheet" href="/assets/css/base.css?v=2d90805" />
+  <link rel="stylesheet" href="/assets/css/markdown.css?v=2d90805" />
   <!-- 代码高亮主题：代码块统一为深色底，故固定使用深色高亮主题（保证对比度 ≥ 4.5:1） -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github-dark.min.css" />
   <!-- KaTeX 公式样式 -->
@@ -57,7 +57,7 @@
           <div class="auth-user" id="auth-user" hidden>
             <span class="auth-user__email" id="auth-email"></span>
             <a class="auth-user__me" href="/me" title="我的互动">我的</a>
-            <a class="auth-user__logout" href="/logout" data-no-spa>退出</a>
+            <a class="auth-user__logout" href="#" id="logout-link">退出</a>
           </div>
         </div>
         <div class="lang-switch" role="group" aria-label="语言切换">
@@ -87,8 +87,8 @@
       </span>
     </div>
     <div class="container site-footer__deploy">
-      部署提交 <span id="deploy-sha" data-deploy-sha title="95a7882bafef332951c9e5e1b86126d173c47a84">95a7882</span>
-      · <span id="deploy-time" data-deploy-time>2026-12-20 16:06:30 UTC</span>
+      部署提交 <span id="deploy-sha" data-deploy-sha title="2d9080547f733028208c14a1afeb939b4f8760b7">2d90805</span>
+      · <span id="deploy-time" data-deploy-time>2026-12-20 18:45:57 UTC</span>
     </div>
   </footer>
 
@@ -131,7 +131,7 @@
         <label for="pat-input" id="pat-label">GitHub Personal Access Token</label>
         <input type="password" id="pat-input" autocomplete="off" autocapitalize="off" spellcheck="false"
           placeholder="ghp_… 或 github_pat_…" />
-        <p class="login-pat__hint" id="pat-scope-hint">需要 user:email 与 public_repo 权限；令牌只用于本站 Worker 代你调用 GitHub API，并写入浏览器临时 cookie。</p>
+        <p class="login-pat__hint" id="pat-scope-hint">需要 user:email 与 public_repo 权限；令牌仅在浏览器端直连 GitHub API，并存入浏览器临时 cookie。</p>
         <button type="submit" class="btn-primary" id="pat-submit">登入</button>
         <p class="login-msg" id="login-msg" hidden></p>
       </form>
@@ -170,8 +170,9 @@
     </div>
   </noscript>
 
-  <script src="/assets/js/translate.js?v=95a7882"></script>
-  <script src="/assets/js/gh-api.js?v=95a7882"></script>
-  <script src="/assets/js/app.js?v=95a7882"></script>
+  <script src="/assets/js/translate.js?v=2d90805"></script>
+  <script src="/assets/js/session.js?v=2d90805"></script>
+  <script src="/assets/js/gh-api.js?v=2d90805"></script>
+  <script src="/assets/js/app.js?v=2d90805"></script>
 </body>
 </html>

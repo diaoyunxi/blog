@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "oauth_configured": false,
+  "client_id": "",
+  "oauth_scope": "user:email public_repo",
+  "pat_enabled": true,
+  "note": "构建期生成；PAT 登录始终可用，OAuth 仅在配置 Client ID/Secret 后可点击"
+}

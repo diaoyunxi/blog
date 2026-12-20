@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "generated": "2026-12-20T16:06:30.697Z",
+  "generated": "2026-12-20T18:45:57.691Z",
   "note": "构建时扫描全站 interactions.json 生成；/me 按登录名读取自己被 @ 的记录，bot 也入索引",
   "users": {
     "blog.bot": [

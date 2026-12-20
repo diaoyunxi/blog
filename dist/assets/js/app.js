@@ -259,6 +259,14 @@
   var app = document.getElementById("app");
 
   /* ---------- 工具 ---------- */
+  var oauthCfg = null; // 构建期生成的 /auth-config.json，供 OAuth 授权跳转使用
+
+  // 登录态全部在浏览器 cookie 里，直接读，不再请求 Worker
+  function sessionInfo() {
+    var d = window.BlogSession ? window.BlogSession.info() : { logged_in: false };
+    return Promise.resolve(d || { logged_in: false });
+  }
+
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -1274,19 +1282,6 @@
   }
 
   /* ---------- 互动与投稿（需求④⑤⑥） ---------- */
-  function postJson(url, body) {
-    return fetch(url, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body || {}),
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
-        return d;
-      });
-    });
-  }
 
   function showInteractionMsg(text, isError) {
     var el = document.getElementById("interactions-msg");
@@ -1348,7 +1343,7 @@
     var login = "";
     var authorPromise = null;
 
-    // 仅文章作者可 @blog.bot：source_issue 反查 Issue 提出者，与 /api/me 的 login 比对。
+    // 仅文章作者可 @blog.bot：source_issue 反查 Issue 提出者，与本地会话的 login 比对。
     // 与 check_changes.py 的 creator_of 同口径，保证修订 Issue 的提出者一定在 owned 清单里。
     // 查不到（无 source_issue / API 失败）时保守返回 false，普通 @ 不受影响。
     function checkBotAllowed() {
@@ -1360,8 +1355,7 @@
       return authorPromise;
     }
 
-    fetch("/api/me", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+    sessionInfo()
       .then(function (d) {
         logged = !!d.logged_in;
         email = d.email || "";
@@ -1472,8 +1466,7 @@
       msg.hidden = false;
     }
 
-    fetch("/api/me", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+    sessionInfo()
       .then(function (d) { if (!d.logged_in) setMsg(t("loginFirst"), true); })
       .catch(function () {});
 
@@ -1627,14 +1620,9 @@
       var ciInfo = arr[0];
       var ci = ciInfo.ci;
       var live = arr[1];
-      // Cloudflare deployments 详情仅用于展示；凭据仍在 Worker 内，失败不影响判定
-      // ci 参数在这里仅用于告诉 Worker「是否值得查 CF deployments 作展示 detail」；
-      // 线上新部署已上线时才查，Actions 查询不可用时也能正常展示。
-      var dep = await fetch("/api/progress?since=" + encodeURIComponent(since)
-          + "&ci=" + encodeURIComponent(live.ok && live.sha && live.sha !== baseSha ? "done" : "pending"),
-          { credentials: "same-origin" })
-        .then(function (r) { return r.json().catch(function () { return {}; }); })
-        .catch(function () { return {}; }) || {};
+      // 部署详情直接取 /deploy.json 的 deployed_at（Worker 已无服务端进度条接口，零出站），
+      // 仅作展示，不参与完成判定。
+      var dep = { deploy: { detail: live.time ? "最近部署 " + live.time : "" } };
       // 部署阶段：线上 deploy.json 的 sha 相对基线变化即为新部署上线，
       // 不再要求与 Actions run 的 head_sha 一致（避免依赖那个不稳定的查询）
       // baseSha 为空（发起时 liveDeploy 失败 / 旧会话残留）：以当前线上 sha 补基线，
@@ -1661,7 +1649,7 @@
       });
       renderProgress({
         status: dec.status, stages: dec.stages,
-        deploy: dep.deploy || null, run: ciInfo.run, timed_out: timedOut,
+        deploy: dep.deploy, run: ciInfo.run, timed_out: timedOut,
         waiting_live: deployStatus === "done" && !liveOk,
       });
       if (dec.status === "done") {
@@ -1749,8 +1737,7 @@
     window.scrollTo(0, 0);
 
     var list = document.getElementById("me-list");
-    fetch("/api/me", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+    sessionInfo()
       .then(function (d) {
         if (!d.logged_in || !d.login) {
           list.innerHTML = '<p class="me-page__empty">' + esc(t("loginFirst")) + "</p>";
@@ -1880,8 +1867,7 @@
     var emailEl = document.getElementById("auth-email");
     var newPostEntry = document.getElementById("new-post-entry");
     if (!loginBtn || !userBox) return;
-    fetch("/api/me", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
+    sessionInfo()
       .then(function (d) {
         if (d.logged_in && d.email) {
           loginBtn.hidden = true;
@@ -1900,7 +1886,7 @@
   /* ---------- OAuth 回调：token 经 fragment 回传后由浏览器直连校验 ---------- */
   // Worker 的 /oauth 只用 client_secret 换 token（OAuth 协议必需，无法下放），
   // 随后 302 到 /#gh_login_token=...；这里立即清掉 hash、直连 GitHub 取 login/email，
-  // 再走 /api/session 写 cookie。Worker 完全不访问 api.github.com。
+  // 再由浏览器直接写登录态 cookie。Worker 完全不访问 api.github.com。
   function consumeOAuthHash() {
     var m = /^#gh_login_token=(.+)$/.exec(location.hash || "");
     if (!m) return;
@@ -1921,13 +1907,9 @@
       })
       .then(function (x) {
         if (!x.user || !x.user.login || !x.email) throw new Error("无法读取已验证邮箱或用户名");
-        return fetch("/api/session", {
-          method: "POST", credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: token, email: x.email, login: x.user.login }),
-        });
+        window.BlogSession.set(token, x.email, x.user.login);
       })
-      .then(function (r) { if (!r.ok) throw new Error("写入登录态失败"); window.location.reload(); })
+      .then(function () { window.location.reload(); })
       .catch(function (e) {
         var msg = document.getElementById("login-msg");
         var overlay = document.getElementById("login-overlay");
@@ -1979,12 +1961,13 @@
     // 打开时先验证 OAuth 配置，没配就保持灰色不可点击
     oauthBtn.disabled = true;
     hint.textContent = t("loginOauthChecking");
-    fetch("/api/auth-config", { credentials: "same-origin" })
+    fetch("/auth-config.json?t=" + Date.now())
       .then(function (r) { if (!r.ok) throw new Error("config"); return r.json(); })
       .then(function (d) {
         var btn = document.getElementById("oauth-option");
         var h = document.getElementById("oauth-hint");
         if (!btn || !h) return;
+        oauthCfg = d;
         btn.disabled = !d.oauth_configured;
         h.textContent = d.oauth_configured ? t("loginOauthReady") : t("loginOauthDisabled");
       })
@@ -2004,8 +1987,14 @@
 
     loginBtn.addEventListener("click", openLoginModal);
     oauthBtn.addEventListener("click", function () {
-      if (oauthBtn.disabled) return;
-      window.location.href = "/auth";
+      if (oauthBtn.disabled || !oauthCfg || !oauthCfg.oauth_configured) return;
+      window.location.href = window.BlogSession.beginOAuth(oauthCfg, window.location.origin);
+    });
+    var logoutLink = document.getElementById("logout-link");
+    if (logoutLink) logoutLink.addEventListener("click", function (e) {
+      e.preventDefault();
+      window.BlogSession.clear();
+      window.location.href = "/";
     });
     patBtn.addEventListener("click", function () {
       form.hidden = false;
@@ -2069,15 +2058,8 @@
         var warning = scopes.length && !scopes.some(function (s) { return s === "repo" || s === "public_repo"; })
           ? "该 PAT 缺少 public_repo 权限，点赞 / 评论 / 请求新文章可能失败" : "";
 
-        // 校验通过后才把 token 交给 Worker 写 HttpOnly cookie（Worker 不再出站 GitHub）
-        var r = await fetch("/api/session", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: token, email: email, login: user.login }),
-        });
-        var d = await r.json().catch(function () { return {}; });
-        if (!r.ok || !d.ok) throw new Error(d.error || t("loginFailed"));
+        // 校验通过后直接写浏览器临时 cookie，不再经过 Worker
+        window.BlogSession.set(token, email, user.login);
 
         input.value = "";
         if (warning) {
