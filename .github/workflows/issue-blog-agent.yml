@@ -64,6 +64,11 @@ jobs:
       - name: Agent messages regression test
         run: python .github/ci/test_agent_messages.py
 
+      # 归属校验的 api 模式此前只翻 5 页提交历史，超过 500 次提交的文件会
+      # 把中途的修改者误判成创建者。加一道本地门禁防止回归。
+      - name: Ownership check regression test
+        run: python .github/ci/test_check_changes.py
+
       - name: 收集 Issue 内容（走 env/文件，避免正文里的特殊字符破坏 shell）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
