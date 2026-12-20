@@ -78,6 +78,8 @@
         historyVersionAt: "该版本",
         historyDiffTitle: "版本对比",
         historyIdentical: "两个版本内容完全一致",
+        historyAddLines: "行新增",
+        historyDelLines: "行删除",
         historyClose: "关闭",
         historyBack: "返回当前版本",
         submitFailed: "提交失败",
@@ -186,6 +188,8 @@
         historyVersionAt: "Version",
         historyDiffTitle: "Version diff",
         historyIdentical: "These two versions are identical",
+        historyAddLines: "added",
+        historyDelLines: "deleted",
         historyClose: "Close",
         historyBack: "Back to current",
         submitFailed: "Submit failed",
@@ -1057,25 +1061,38 @@
     if (a[a.length - 1] === "") a.pop();
     if (b[b.length - 1] === "") b.pop();
     var rows = diffRows(a, b);
-    var la = 0, lb = 0, left = "", right = "";
+    var la = 0, lb = 0, left = "", right = "", nAdd = 0, nDel = 0;
     rows.forEach(function (r) {
       if (r.a !== null) {
         la++;
+        if (r.changed) nDel++;
         left += '<div class="history-diff__line' + (r.changed ? " is-del" : "") + '">'
-          + '<span class="history-diff__no">' + la + "</span><code>" + esc(r.a || " ") + "</code></div>";
+          + '<span class="history-diff__no">' + la + "</span>"
+          + '<span class="history-diff__sign">' + (r.changed ? "&minus;" : "") + "</span>"
+          + "<code>" + esc(r.a || " ") + "</code></div>";
       } else {
-        left += '<div class="history-diff__line is-empty"><span class="history-diff__no"></span><code> </code></div>';
+        left += '<div class="history-diff__line is-empty"><span class="history-diff__no"></span>'
+          + '<span class="history-diff__sign"></span><code> </code></div>';
       }
       if (r.b !== null) {
         lb++;
+        if (r.changed) nAdd++;
         right += '<div class="history-diff__line' + (r.changed ? " is-add" : "") + '">'
-          + '<span class="history-diff__no">' + lb + "</span><code>" + esc(r.b || " ") + "</code></div>";
+          + '<span class="history-diff__no">' + lb + "</span>"
+          + '<span class="history-diff__sign">' + (r.changed ? "+" : "") + "</span>"
+          + "<code>" + esc(r.b || " ") + "</code></div>";
       } else {
-        right += '<div class="history-diff__line is-empty"><span class="history-diff__no"></span><code> </code></div>';
+        right += '<div class="history-diff__line is-empty"><span class="history-diff__no"></span>'
+          + '<span class="history-diff__sign"></span><code> </code></div>';
       }
     });
     var identical = rows.every(function (r) { return !r.changed; });
-    return '<p class="history-diff__hint">' + (identical ? esc(t("historyIdentical")) : "") + "</p>"
+    var stat = '<div class="history-diff__stat">'
+      + '<span class="history-diff__badge is-add">+' + nAdd + " " + esc(t("historyAddLines")) + "</span>"
+      + '<span class="history-diff__badge is-del">&minus;' + nDel + " " + esc(t("historyDelLines")) + "</span>"
+      + (identical ? '<span class="history-diff__badge">' + esc(t("historyIdentical")) + "</span>" : "")
+      + "</div>";
+    return stat
       + '<div class="history-diff"><div class="history-diff__col">'
       + '<h3 class="history-diff__label">A · ' + esc(va.short) + " · " + esc(String(va.date || "").slice(0, 10)) + "</h3>"
       + '<div class="history-diff__lines">' + left + "</div></div>"

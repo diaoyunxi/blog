@@ -266,6 +266,22 @@ def main():
         assert r.returncode == 1 and '弹窗版' in r.stdout
         print('PASS 线上仍是弹窗版历史视图 → 验证失败')
 
+        # 缺 +/- 标记与统计的旧前端必须被挡下（对比无红绿色）
+        old_diff_js = work / 'old-diff-app.js'
+        old_diff_js.write_text('fetch("/api/session"); login-pat; https://api.github.com; ghDirect; '
+                               'BlogGh.interact; BlogGh.newPost; BlogGh.ciStatus; '
+                               'ensureStrictTilde; strictTilde; '
+                               'PROGRESS_BASE_SHA_KEY; PROGRESS_EXPECT_KEY; BlogGh.liveDeploy; '
+                               'BlogGh.liveInteraction; BlogGh.progressDecision; ci: "unknown"; '
+                               'BlogGh.botFeedback; mentionTitle; linkMentions; interactionDirect; '
+                               'initHistory; diffRows; history-compare; showHistoryView; '
+                               'restoreCurrentView; history-view; prevHidden', encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(app_js)] = str(old_diff_js)
+        r = run(cmd)
+        assert r.returncode == 1 and '高亮可能未生效' in r.stdout
+        print('PASS 线上缺对比 +/- 标记与变更统计 → 验证失败')
+
         # 带 --repo-root 时逐文件比对线上 sha 列表与真实 git 历史
         r = run(base + ['--repo-root', str(work)])
         assert r.returncode == 0, r.stdout + r.stderr
