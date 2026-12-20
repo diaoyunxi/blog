@@ -90,7 +90,8 @@ def main():
                 '--app-js', app_js,
                 '--gh-api-js', gh_api_js,
                 '--mentions-json', str(work / 'dist/mentions.json'),
-                '--history-json', str(work / 'dist/history.json')]
+                '--history-json', str(work / 'dist/history.json'),
+                '--structure-json', str(work / 'dist/structure.json')]
         r = run(base)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'CI 验证部署' in r.stdout
@@ -315,6 +316,26 @@ def main():
         r = run(cmd)
         assert r.returncode == 1 and '惯性会左右抖动' in r.stdout
         print('PASS 线上仍是互绑 scroll 的旧版联动 → 验证失败')
+
+        # 线上结构校验产物缺失 / 出现新违规必须被挡下
+        bad_struct = work / 'bad-structure.json'
+        bad_struct.write_text(json.dumps({'v': 0, 'rule': 'none', 'violations': [],
+                                         'known_exceptions': [], 'article_dirs': 0}), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(work / 'dist/structure.json'))] = str(bad_struct)
+        r = run(cmd)
+        assert r.returncode == 1 and '目录结构校验产物' in r.stdout
+        print('PASS 线上 structure.json 不是结构校验产物 → 验证失败')
+
+        cur_struct = json.loads((work / 'dist/structure.json').read_text(encoding='utf-8'))
+        extra_struct = work / 'extra-structure.json'
+        extra_struct.write_text(json.dumps(dict(cur_struct,
+            violations=cur_struct['violations'] + ['人工智能/新违规目录'])), encoding='utf-8')
+        cmd = base.copy()
+        cmd[cmd.index(str(work / 'dist/structure.json'))] = str(extra_struct)
+        r = run(cmd)
+        assert r.returncode == 1 and '禁止一个文件作为一个目录' in r.stdout
+        print('PASS 线上出现未登记的「文章当目录」→ 验证失败')
 
         # 带 --repo-root 时逐文件比对线上 sha 列表与真实 git 历史
         r = run(base + ['--repo-root', str(work)])

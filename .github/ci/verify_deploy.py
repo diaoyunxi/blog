@@ -16,7 +16,7 @@ def load_json(path):
 
 
 def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
-           mentions_json, history_json, repo_root=""):
+           mentions_json, history_json, structure_json, repo_root=""):
     short = sha[:7]
     d = load_json(deploy_json)
     assert d.get("sha") == sha, f"线上 deploy.json sha={d.get('sha')}，期望 {sha}"
@@ -77,6 +77,15 @@ def verify(sha, deploy_json, index_html, auth_config, app_js, gh_api_js,
         "线上 app.js 缺对比 +/- 标记与变更统计（高亮可能未生效）"
     assert "bindDiffScrollSync" in js, \
         "线上 app.js 缺双栏横向滑动联动"
+    # 目录结构：禁止一个文件作为一个目录，存量例外冻结不得新增
+    st = load_json(structure_json)
+    assert st.get("v") == 1 and st.get("rule") == "no-file-as-dir", \
+        "线上 structure.json 不是目录结构校验产物"
+    known = set(st.get("known_exceptions") or [])
+    viol = st.get("violations") or []
+    assert set(viol) <= known and len(viol) == len(set(viol)), \
+        "线上存在未登记的「文章当目录」结构（禁止一个文件作为一个目录）：" + str(viol)[:300]
+    assert st.get("article_dirs", 0) > 0, "线上结构校验的文章目录数为 0"
     assert "keepLeader" in js and "alignWidths" in js, \
         "线上 app.js 仍是互绑 scroll 的旧版联动（惯性会左右抖动）"
     h = load_json(history_json)
@@ -123,11 +132,12 @@ def main():
     p.add_argument("--gh-api-js", required=True)
     p.add_argument("--mentions-json", required=True)
     p.add_argument("--history-json", required=True)
+    p.add_argument("--structure-json", required=True)
     p.add_argument("--repo-root", default="")
     a = p.parse_args()
     try:
         return verify(a.sha, a.deploy_json, a.index_html, a.auth_config, a.app_js,
-                      a.gh_api_js, a.mentions_json, a.history_json, a.repo_root)
+                      a.gh_api_js, a.mentions_json, a.history_json, a.structure_json, a.repo_root)
     except (AssertionError, OSError, ValueError, KeyError) as e:
         # 由 workflow 在重试耗尽后统一发 ::error::，避免传播延迟期间的多次误报
         print(f"CI 验证部署未通过：{e}")

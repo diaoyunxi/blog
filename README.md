@@ -281,6 +281,16 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
 
 回归用例见 `test_mentions.mjs`，完整口径见 [doc/16-互动与投稿.md](doc/16-互动与投稿.md)。
 
+## 禁止一个文件作为一个目录
+
+一个目录要么是文章（含 `cn.md`/`en.md`），要么是纯分类，不可兼得。新文章与已有文章目录相关时，
+必须先 `move_article` 把旧文下沉为 `<原目录>/总览/cn.md`，再 `save_article` 写到兄弟子目录；
+不再允许旧规则里的「细分嵌套」。系统提示词、`main.py` 落盘校验、`build.mjs` 结构校验与 CI 验证部署
+四处共同拦截，线上 `structure.json` 的 `violations` 只能来自登记的存量例外。
+
+现有 2 处历史例外（`文生图扩散原理`、`本地小模型各任务能力评估`）已冻结，本次不改动其路径。
+详见 [doc/22-禁止文件作为目录.md](doc/22-禁止文件作为目录.md)。
+
 ## 文章版本历史（标题右侧下拉）
 
 标题最右侧的「历史版本」下拉列出**当前语言文件**所有有变更的提交，点击可看那一版
@@ -518,6 +528,7 @@ gh api /repos/<owner>/<repo>/actions/permissions/workflow --jq '.'
  ├── GET /mentions.json       → 构建时生成的被 @ 全局索引，/me 按 login 过滤
  ├── GET /history.json        → 构建时生成的文章版本历史索引（标题右侧下拉）
  ├── GET /history/<hash>.json → 某文件历次提交的 md 原文快照（A/B 并排对比）
+ ├── GET /structure.json      → 构建时目录结构校验产物（禁止一个文件作为一个目录）
  ├── POST edge.microsoft.com/translate/translatetext → 浏览器直连客户端翻译通道（仅单语文章）
  ├── GET /new /me             → 请求新文章页 / 个人页（SPA 回退）
  └── 渲染：marked + DOMPurify + highlight.js + KaTeX

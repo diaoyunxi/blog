@@ -586,6 +586,44 @@ function buildHistory() {
   return { files: index.files_count, versions: index.versions_total, warnings: index.warnings.length };
 }
 
+/* ---------- 目录结构校验：禁止「一个文件作为一个目录」 ---------- */
+// 一个目录要么是文章（含 cn.md/en.md、下面不再有子文章），要么是纯分类。
+// 存量 2 处历史遗留例外登记在此，只做冻结不再增加；新增违规直接让构建失败。
+const KNOWN_STRUCTURE_EXCEPTIONS = [
+  "人工智能/生成式模型/文生图扩散原理",
+  "人工智能/生成式模型/本地小模型各任务能力评估",
+];
+
+function validateStructure() {
+  const articleDirs = new Set();
+  for (const f of walk(BLOG)) {
+    if (!/(^|\/)(cn|en)\.md$/.test(f)) continue;
+    articleDirs.add(relative(BLOG, dirname(f)).split(sep).join("/"));
+  }
+  const list = [...articleDirs].sort();
+  const violations = [];
+  for (const a of list) {
+    if (list.some((b) => b !== a && b.startsWith(a + "/"))) violations.push(a);
+  }
+  const added = violations.filter((v) => !KNOWN_STRUCTURE_EXCEPTIONS.includes(v));
+  if (added.length) {
+    throw new Error(
+      "禁止一个文件作为一个目录：以下文章目录又挂了子文章 -> " + added.join("、")
+      + "。请先用 move_article 把父文章下沉为 <原目录>/总览/cn.md，再让子主题独立成篇。"
+    );
+  }
+  writeFileSync(join(DIST, "structure.json"),
+    JSON.stringify({
+      v: 1,
+      rule: "no-file-as-dir",
+      note: "一个目录要么是文章（含 cn.md/en.md），要么是纯分类；禁止把文章当目录挂子文章",
+      known_exceptions: KNOWN_STRUCTURE_EXCEPTIONS,
+      violations,
+      article_dirs: list.length,
+    }, null, 2) + "\n", "utf8");
+  return { article_dirs: list.length, exceptions: violations.length };
+}
+
 /* ---------- 主流程 ---------- */
 function main() {
   const posts = buildPosts();
@@ -595,6 +633,7 @@ function main() {
   writeDeployInfo(deployInfo());
   const mentions = buildMentions(posts);
   const history = buildHistory();
+  const structure = validateStructure();
 
   // 猜你想看：构建时算好全量距离（不含自己），前端只取前 2 个
   const matrix = computeSimilarity(posts);
@@ -624,7 +663,8 @@ function main() {
   console.log(`✅ 构建完成：${posts.length} 篇文章、${metas} 份 meta.json、`
     + `${Object.keys(matrix).length} 组文章距离、`
     + `${mentions.users} 位用户被 @ 索引（扫 ${mentions.files} 份互动数据）、`
-    + `${history.files} 个文件的版本历史（${history.versions} 个版本快照）-> dist/`);
+    + `${history.files} 个文件的版本历史（${history.versions} 个版本快照）、`
+    + `结构校验 ${structure.article_dirs} 篇文章（${structure.exceptions} 处存量例外）-> dist/`);
 }
 
 main();

@@ -396,7 +396,8 @@ async function handleProgress(request, env) {
 // 缓存策略（对应 _headers 的路径级规则）
 function cacheFor(pathname) {
   // 构建产物：/deploy.json 供 CI 验证部署，/mentions.json 供 /me 看被 @，都必须读最新
-  if (pathname === "/deploy.json" || pathname === "/mentions.json") return "no-store";
+  if (pathname === "/deploy.json" || pathname === "/mentions.json" || pathname === "/structure.json")
+    return "no-store";
   // 版本历史索引与快照随部署更新，需可重新验证
   if (pathname === "/history.json" || pathname.startsWith("/history/"))
     return "public, max-age=0, must-revalidate";

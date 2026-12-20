@@ -182,7 +182,8 @@ def blog_tree(max_depth: int = 3, max_entries: int = 400) -> str:
     列出博客目录结构，供模型判断分类。
 
     带「← 已有文章」标记的目录本身已经是一篇文章（里面有 cn.md），
-    不是空分类——模型必须据此判断新文章该「挂到它下面」还是「与它并列」。
+    不是空分类——禁止再往它下面挂子目录；新文章必须先用 move_article 把它下沉，
+    再写到兄弟子目录（见系统提示词「禁止一个文件作为一个目录」）。
     """
     if not BLOG_ROOT.exists():
         return f"({BLOG_DIR_NAME}/ 目录尚不存在，需要你自行创建分类目录)"
@@ -557,6 +558,29 @@ def _check_inside_blog(path: pathlib.Path, raw: str) -> pathlib.Path:
     return resolved
 
 
+ARTICLE_FILES = ("cn.md", "en.md")
+
+
+def assert_no_file_as_dir(rel_file: str) -> None:
+    """禁止「一个文件作为一个目录」：任何含 cn.md/en.md 的文章目录不得再挂子目录。
+
+    即目标文件路径的**祖先目录**（不含文件所在目录本身）里若已有文章文件，
+    就等于把一篇文章当成分类目录用，直接拒绝落盘，并提示先 move_article 下沉。
+    """
+    parts = [p for p in rel_file.split("/") if p]
+    cur = BLOG_ROOT
+    for depth, seg in enumerate(parts[:-2], start=1):  # 只检查到「文件所在目录」的上一级
+        cur = cur / seg
+        if cur.is_dir() and any((cur / f).is_file() for f in ARTICLE_FILES):
+            parent = "/".join(parts[:depth])
+            raise ValueError(
+                f"禁止把一篇文章当作目录使用：{BLOG_DIR_NAME}/{parent} 已经是文章"
+                f"（含 {('/'.join(ARTICLE_FILES))}），不能在它下面再建子目录。"
+                "请先用 move_article 把该文章下沉到它自己目录下的子目录里"
+                "（例如 <原目录>/总览/cn.md），再调用 save_article 写新文章到兄弟子目录。"
+            )
+
+
 def finish(rel_file: str, operation: str, summary: str = "") -> str:
     """统一收尾：写入 RESULT，供 workflow 生成 commit / 回帖。"""
     verb = {"add": "add", "update": "update", "remove": "remove", "move": "move"}.get(operation, "add")
@@ -588,6 +612,7 @@ def finish(rel_file: str, operation: str, summary: str = "") -> str:
 def save_article(target_dir: str, cn_md: str, summary: str = "") -> str:
     """【新增】在中文目录下写入 cn.md（目录名必须为纯中文）。"""
     rel = sanitize_rel_dir(target_dir)
+    assert_no_file_as_dir(rel + "/cn.md")
     out_dir = _check_inside_blog(BLOG_ROOT / rel, target_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     cn_path = out_dir / "cn.md"
@@ -602,6 +627,8 @@ def edit_article(target_file: str, cn_md: str, summary: str = "") -> str:
     out = _check_inside_blog(BLOG_ROOT / rel, target_file)
     existed = out.exists()
     if not existed:
+        # 只拦截「把新文章塞进已有文章目录下面」；修订存量文章不改变目录结构，放行
+        assert_no_file_as_dir(rel)
         return json.dumps(
             {"ok": False, "error": f"文件不存在，无法修改：{BLOG_DIR_NAME}/{rel}。"
                                    f"若要新增文章请改用 save_article。"},
@@ -616,9 +643,10 @@ def move_article(src_file: str, dst_file: str, summary: str = "") -> str:
     """
     【移动文章】把一个 .md 下沉到它自己目录下的子目录里。
 
-    用途：当一篇新文章与已有某篇文章是「并列」关系时，需要先把那篇已有文章
-    下沉成独立子目录，再让新文章另开一个子目录，两者互不干扰。
-    例：开源智能体/cn.md  ->  开源智能体/Cindy/cn.md
+    用途：新文章与已有文章目录相关时，先把那篇已有文章下沉成独立子目录
+    （固定 <原目录>/总览/cn.md），再让新文章另开一个兄弟子目录，两者互不干扰。
+    例：开源智能体/cn.md  ->  开源智能体/总览/cn.md
+    这是「禁止一个文件作为一个目录」的唯一合规写法。
 
     安全约束（硬性）：只允许「下沉」——目标目录必须是源目录本身或其子目录，
     不允许横移到别的分类、也不允许上移。这样移动不会侵犯其他分类的结构。
@@ -820,7 +848,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "move_article",
-            "description": "【移动文章】把一篇已有 .md 下沉到它自己目录下的子目录里。仅用于「新文章与已有文章并列」时给两篇各自腾出子目录；只能下沉，不能横移到别的分类。",
+            "description": "【移动文章】把一篇已有 .md 下沉到它自己目录下的子目录里（固定 <原目录>/总览/cn.md）。新文章与已有文章目录相关时必须先做这一步，给两篇各自腾出子目录；只能下沉，不能横移到别的分类。",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -932,32 +960,35 @@ SYSTEM_PROMPT = f"""你是一个"中文技术博客写作 Agent"，运行在 Git
 两个框架可以按主题混合使用（例如「介绍 X 的原理」就 A+B 合并），
 但**每个维度都不能空着**。
 
-## 目录层级规则（重要）：新文章碰到已有文章目录时怎么放
+## 目录层级规则（重要）：禁止一个文件作为一个目录
 
-`list_blog_tree` 里带「← 已有文章」标记的目录，**本身已经是一篇文章**（里面有 cn.md），
-不是空分类。落盘前必须先看清目标位置有没有这个标记，然后判断新文章与它的关系：
+**核心禁令**：`list_blog_tree` 里带「← 已有文章」标记的目录本身已经是一篇文章
+（里面有 cn.md），**绝不允许再把它当作分类目录往里挂子目录或子文章**。
+一个目录要么是文章（含 cn.md/en.md、下面不再有子目录），要么是纯分类（只有子目录），
+二者不可兼得。程序会在落盘前硬性校验，违规直接报错，本次工具调用作废。
 
-**关系一：细分（新内容是已有文章的深入展开 / 某一个具体方面）→ 直接挂成子目录**
-   例：已有 `系统工具/包管理器/进阶包工具原理/cn.md`（apt 综述，带已有文章标记），
-       新主题是「apt 的依赖解析算法」→ 写到 `系统工具/包管理器/进阶包工具原理/依赖解析/cn.md`
-   这是**允许的嵌套**：父目录既保留自己的 cn.md，又挂子文章。
+**新文章与已有文章目录相关时，一律走「先下沉，再并列」**：
 
-**关系二：并列（新内容与已有文章是同级、互相独立的两篇）→ 先下沉旧的，再各自成子目录**
-   例：已有 `人工智能/智能体应用/开源智能体/cn.md`（介绍 A 项目），
-       新主题是介绍同类的 B 项目（与 A 并列，不是 A 的细分）→ 分两步：
-       ① 先 `move_article` 把 `开源智能体/cn.md` 下沉到 `开源智能体/A项目/cn.md`
-       ② 再 `save_article` 把新文章写到 `开源智能体/B项目/cn.md`
-   结果：`开源智能体` 变成纯分类，A、B 各自在自己的子目录里，互不干扰。
-   注意：`move_article` **只能下沉**（目标必须在源目录的子目录里），不能横移到别的分类；
-   必须先 move 再 save，两步都在本次运行里完成。
+1. 先 `move_article` 把已有文章下沉到它自己目录下的子目录，
+   目标固定为 `<原目录>/总览/cn.md`（例如
+   `人工智能/智能体应用/开源智能体/cn.md` → `人工智能/智能体应用/开源智能体/总览/cn.md`）；
+2. 再 `save_article` 把新文章写到 `<原目录>/<新主题>/cn.md`；
+3. 结果 `<原目录>` 变成纯分类，「总览」与新主题各自成为独立文章目录，互不干扰。
 
-不确定是细分还是并列时：问自己「读者会不会把新文章当成那一篇的某一节？」
-会 → 细分；不会（两篇可以独立存在、互相引用）→ 并列。
+`move_article` **只能下沉**（目标必须在源目录的子目录里），不能横移到别的分类、
+也不能上移；必须先 move 再 save，两步都在本次运行里完成（第 14 条的唯一例外）。
+
+**不再区分「细分」与「并列」**：旧规则允许把新文章直接挂成已有文章的子目录
+（父目录既留 cn.md 又挂子文章），现已被禁止。即便新内容只是已有文章的某个方面，
+也必须先下沉旧文为「总览」，再让新主题独立成篇。
+
+不确定放哪一级时：只要 `list_blog_tree` 里目标链路上出现「← 已有文章」，
+就执行上述两步，不要试图往那个目录里直接写。
 
 ## 硬性要求
 
 1. 博客根目录：{BLOG_DIR_NAME}/（仓库根目录下）。先检查 list_blog_tree 给出的既有分类：
-   - 有合适分类就复用它（可以再往下加一层子目录）；
+   - 有合适分类就复用它（可以再往下加一层子目录，但只能加在纯分类下，不能加在已有文章下）；
    - 没有合适分类就自行新建，允许多层子目录。
 2. **目录名的唯一标准：让人一眼看懂它在讲什么。中文为主，但专有名词必须保留英文原文。**
    - 允许中英混排，例如：`人工智能/智能体应用/OpenClaw开源助手`、
@@ -1014,8 +1045,9 @@ SYSTEM_PROMPT = f"""你是一个"中文技术博客写作 Agent"，运行在 Git
    落盘后系统会做自检（篇幅 + 逐条覆盖），不合格会把文章退回重写，
    与其被退回，不如第一次就写全——**宁可长，不可缺**。
 14. 一次运行只做一种「产出」操作、只调用一次 save_article / edit_article / delete_article 三选一。
-   唯一例外：`move_article` 是结构整理，不算产出，**并列场景下必须 move + save 两步连做**
-   （先下沉已有文章，再写新文章），两者会在同一次提交里一起落盘。
+   唯一例外：`move_article` 是结构整理，不算产出，**新文章与已有文章目录相关时
+   必须 move + save 两步连做**（先把已有文章下沉为 <原目录>/总览/cn.md，再写新文章），
+   两者会在同一次提交里一起落盘。
 15. **评论区修订模板（加强）**：若 Issue 正文首行为 `目标文章：blog/<路径>/cn.md`
    （标题为 `[文章修订]`），这是读者在评论里 @blog.bot 发起的修订请求。
    首行之后的正文是读者评论原文，即**本次唯一的需求内容**。以下全部为硬性规则：
