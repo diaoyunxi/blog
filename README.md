@@ -270,8 +270,9 @@ token 经同源 `/api/token` 从 HttpOnly cookie 取出后只放内存：
   不遍历全站；`blog.bot` 也入索引。
 - **`@blog.bot` 修订**：同一条评论**既落评论区、又建 Issue**。Issue 标题固定 `[文章修订]`，
   正文只有两行——`目标文章：blog/<slug>/cn.md` 与评论原文（文章地址、标题、评论者都不写）。
-  `issue-blog-agent` 识别该模板后强制 `edit_article` 整篇重写目标文章、保留原 `source_issue`；
-  workflow 还会校验落盘文件与首行路径一致，不一致丢弃重跑。
+  `issue-blog-agent` 的系统提示词第 15 条识别该模板并**加强**了整篇重写与全局落实规则
+  （逐节重写、诉求同步到汇总表与局限、禁止补丁式改动与虚高摘要），强制 `edit_article`、
+  保留原 `source_issue`；workflow 还会校验落盘文件与首行路径一致，不一致丢弃重跑。
 - **仅文章作者可 @blog.bot**：前端用 `posts.json` 的 `source_issue` 反查 Issue 提出者，
   与当前登录者比对；查不到时保守禁用。这与 `check_changes.py` 的 `creator_of` 同口径，
   所以修订 Issue 的提出者一定在 owned 清单里，**不需要改动 Agent 的归属规则**。
