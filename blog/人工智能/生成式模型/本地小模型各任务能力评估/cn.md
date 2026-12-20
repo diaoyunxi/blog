@@ -16,7 +16,7 @@ source_issue: https://github.com/diaoyunxi/blog/issues/35
 - 内存：16 GB LPDDR5（双通道，峰值带宽约 51.2 GB/s，实际有效吞吐约 40–45 GB/s）
 - 存储：NVMe SSD（对模型加载影响大，对推理速度影响较小）
 
-**核心结论**：16GB 内存是主要瓶颈，任何模型推理时权重 + KV cache + 运行时开销必须在 ~12GB 以内。Q4_K_M 量化下 7B 模型占 ~4.5GB，14B 占 ~8.5GB，均在可运行范围。LPDDR5 带宽决定了 LLM 解码速度上限约为 40GB/s ÷ 每 token 读取字节数，Q4_K_M 7B 约 4.5GB/token → 理论上限 ~9 tok/s，实测 P 核 + E 核全开约 5–8 tok/s。
+**核心结论**：16GB 内存是主要瓶颈，任何模型推理时权重 + KV cache + 运行时开销必须在 ~12GB 以内。Q4_K_M 量化下 7B 模型占 ~4.5GB，14B 占 ~8.5GB，均在可运行范围。LPDDR5 带宽决定了 LLM 解码速度上限约为 40GB/s ÷ 每 token 读取字节数，Q4_K_M 7B 约 4.5GB/token → 理论上限 ~9 tok/s，实测 P 核 + E 核全开约 5–8 tok/s。**LLM 与多模态任务首选 7B–14B 级别：7B 是速度与精度的平衡点（5–8 tok/s），14B 在 12GB 可分配内存下仍可运行（3–4 tok/s）；小于 3B 的模型仅用于快速草稿、嵌入、分类等轻任务，不作为主力推荐。**
 
 ---
 
@@ -32,7 +32,7 @@ source_issue: https://github.com/diaoyunxi/blog/issues/35
 
 ### Image-Text-to-Image / Image-Text-to-Video / Video-Text-to-Text / Visual Question Answering / Document Question Answering / Visual Document Retrieval / Any-to-Any
 
-这类任务大多依赖大参数多模态 LLM，本地 7B 级可勉强完成简单版本（单图问答、短文档理解），但**视频理解**（需要处理数十至上百帧图像 token）在 16GB 笔记本上基本不可行：Qwen2.5-VL-7B 处理 8 秒 24fps 视频需要 192 帧，KV cache 会挤占大量内存，生成速度降至 1–2 tok/s，且总时间超过 10 分钟。Document QA 单页文本可用 Qwen2.5-7B + 向量检索本地实现（embedding 用 all-MiniLM-L6-v2，~12M 参数，速度极快），效果对 100 页以内文档尚可，超出则召回率明显下降。Any-to-Any（任意模态转任意模态）本地目前无可用 16GB 方案，需要 30B+ 模型或 GPU。
+这类任务大多依赖大参数多模态 LLM，本地 7B 级可勉强完成简单版本（单图问答、短文档理解），但**视频理解**（需要处理数十至上百帧图像 token）在 16GB 笔记本上基本不可行：Qwen2.5-VL-7B 处理 8 秒 24fps 视频需要 192 帧，KV cache 会挤占大量内存，生成速度降至 1–2 tok/s，且总时间超过 10 分钟。Document QA 单页文本可用 Qwen2.5-7B + 向量检索本地实现（embedding 用 bge-large-zh-v1.5，~330M 参数，int8 后 ~170MB，速度极快），效果对 100 页以内文档尚可，超出则召回率明显下降。Any-to-Any（任意模态转任意模态）本地目前无可用 16GB 方案，需要 30B+ 模型或 GPU。
 
 ---
 
@@ -56,7 +56,7 @@ source_issue: https://github.com/diaoyunxi/blog/issues/35
 
 ### Zero-Shot Image Classification / Zero-Shot Object Detection / Mask Generation
 
-Zero-shot 分类推荐 **CLIP ViT-B/32（~150M 参数，float32 约 600MB）**，在 CPU 上对单张 224×224 图像推理约 100–300ms，支持任意文本标签，COCO zero-shot top-1 约 40%，**可用但精度一般**。Zero-shot 检测（OWLv2、GroundingDINO 级别）需要 300M+ 参数模型，CPU 推理 640×640 约 1–3 秒/张，可接受但速度较低；推荐 **Grounding DINO 1024-tiny（~200M）**，CPU 约 500ms–1.5s/张。**Mask Generation 本地目前无 <1B 参数的高质量方案**，SAM2 需 0.5B+ 且速度很慢（~300ms+ 全图 + 交互），16GB 可运行但实用价值有限。
+Zero-shot 分类推荐 **CLIP ViT-B/32（~150M 参数，float32 约 600MB）**，在 CPU 上对单张 224×224 图像推理约 100–300ms，支持任意文本标签，COCO zero-shot top-1 约 40%，**可用但精度一般**。Zero-shot 检测（OWLv2、GroundingDINO 级别）需要 300M+ 参数模型，CPU 推理 640×640 约 1–3 秒/张，可接受但速度较低；推荐 **Grounding DINO 1024-tiny（~200M）**，CPU 约 500ms–1.5s/张。**Mask Generation** 推荐 **SAM 1.1 small（~72M）**，全图 1024×1024 掩码生成在 CPU 上约 2–5 秒/张，**可交互**（点/框提示），精度对日常物体可接受；SAM 1.1 base（~150M）精度更高，推理时间 4–8 秒，仍可运行。
 
 ### Text-to-3D / Image-to-3D / Image Feature Extraction / Keypoint Detection
 
@@ -138,7 +138,7 @@ Audio-to-Audio（语音转换等）本地无 <1B 实用模型。**Audio Classifi
 | ASR | faster-whisper small | int8 | ~250MB | 6–10× 实时 |
 | VAD | silero-vad v5 | float32 | ~1.5M | 实时（<1ms/帧） |
 | 音频分类 | PANNs CNN14 | int8 | ~45MB | 10+ 段/秒 |
-| LLM 对话（主力） | Qwen2.5-7B | Q4_K_M | ~4.5GB | 5–8 tok/s |
+| LLM 对话（主力） | Qwen2.5-7B / 14B | Q4_K_M | ~4.5 / 8.5GB | 5–8 / 3–4 tok/s |
 | 多模态理解 | Qwen2.5-VL-7B | Q4_K_M | ~4.5GB | 3–6 tok/s |
 | 表格 ML | CatBoost/LightGBM | — | <200MB | 1000+ 行/秒 |
 | 时序预测 | Prophet | — | ~10MB | 1–3 秒/序列 |
@@ -147,7 +147,7 @@ Audio-to-Audio（语音转换等）本地无 <1B 实用模型。**Audio Classifi
 
 ## 局限与注意事项
 
-1. **16GB 内存是硬约束**：多个模型同时驻留会 OOM，建议同一时刻只加载 1 个大模型（7B 级别），轻量模型（<100M）可自由并发。
+1. **16GB 内存是硬约束**：多个模型同时驻留会 OOM，建议同一时刻只加载 1 个大模型（7B–14B 级别），轻量模型（<100M）可自由并发。
 2. **Iris Xe 核显**：支持 ONNX Runtime DirectML，部分视觉模型可加速 2–5 倍，但配置较复杂，纯 CPU 方案更稳定。
 3. **LPDDR5 带宽**：实际有效吞吐约 40–45 GB/s，决定了 LLM 解码速度上限；若升级至 32GB LPDDR5x（带宽提升），速度可再提高 30–50%。
 4. **视频/长文档理解**：当前 7B 级别多模态模型处理 30 秒以上视频或 100 页文档时，速度降至 1–2 tok/s，等待时间超过 10 分钟，**实用价值有限**。
@@ -159,6 +159,7 @@ Audio-to-Audio（语音转换等）本地无 <1B 实用模型。**Audio Classifi
 ## 参考链接
 
 - Qwen2.5 模型文档（Hugging Face）：https://huggingface.co/collections/Qwen/qwen2
+- Qwen3 模型文档（Hugging Face）：https://huggingface.co/collections/Qwen/qwen3
 - YOLOv8 官方：https://github.com/ultralytics/ultralytics
 - Depth Anything V2：https://github.com/Depth-Anything/Depth-Anything-V2
 - faster-whisper：https://github.com/SYSTRAN/faster-whisper
